@@ -99,7 +99,11 @@
 
     <div class="page">
       @if (session('ok'))
-        <div class="alert alert-success"><i class="fa-solid fa-circle-check me-2"></i>{{ session('ok') }}</div>
+        <div class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-3 shadow-sm" role="alert">
+          <i class="fa-solid fa-circle-check me-2 flex-shrink-0"></i>
+          <div class="flex-grow-1">{{ session('ok') }}</div>
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
       @endif
       @if (isset($errors) && $errors->any())
         <div class="alert alert-danger">

@@ -81,6 +81,7 @@ Route::middleware(['auth', 'modulo:oac'])->prefix('oac')->name('oac.')->group(fu
     Route::post('/expedientes/{expediente}/clasificar', [ExpedienteController::class, 'clasificar'])->whereUuid('expediente')->middleware('permiso:CLASSIFY,write')->name('expedientes.clasificar');
     Route::post('/expedientes/{expediente}/asignar', [ExpedienteController::class, 'asignar'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.asignar');
     Route::post('/expedientes/{expediente}/recaudos-fisicos', [ExpedienteController::class, 'recaudosFisicos'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.recaudosFisicos');
+    Route::post('/expedientes/{expediente}/validar-comparecencia', [ExpedienteController::class, 'validarComparecencia'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.validarComparecencia');
     Route::post('/expedientes/{expediente}/derivar', [RemisionNotificacionController::class, 'storeRemision'])->whereUuid('expediente')->middleware('permiso:CLASSIFY,write')->name('expedientes.derivar');
     Route::post('/expedientes/{expediente}/respuesta-ciudadana', [RemisionNotificacionController::class, 'storeNotificacion'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.respuestaCiudadana');
 

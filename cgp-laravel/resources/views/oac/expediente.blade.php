@@ -108,38 +108,124 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    background: #f8fafc;
+    background: #f1f5f9;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 24px;
+    padding: 8px 10px;
+    margin-bottom: 20px;
     max-width: 100%;
   }
   .barra-acciones .btn-accion {
     font-size: 0.82rem;
     font-weight: 600;
-    padding: 7px 14px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    color: #1e293b;
+    padding: 7px 15px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: #ffffff;
+    color: #334155;
     text-decoration: none;
-    transition: all 0.15s;
+    transition: all 0.15s ease-in-out;
     max-width: 100%;
     white-space: normal;
     text-align: left;
     cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
   }
   .barra-acciones .btn-accion:hover {
-    background: #1565c0;
-    color: #fff;
-    border-color: #1565c0;
+    background: #f8fafc;
+    color: #0f172a;
+    border-color: #cbd5e1;
   }
   .barra-acciones .btn-accion.activo {
     background: #0d1b3e;
-    color: #fff;
+    color: #ffffff !important;
     border-color: #0d1b3e;
-    box-shadow: 0 2px 6px rgba(13, 27, 62, 0.18);
+    box-shadow: 0 2px 5px rgba(13, 27, 62, 0.2);
+  }
+  /* Avisos Institucionales Desplegables (Azules Institucionales y Grises) */
+  .aviso-institucional {
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    box-shadow: 0 1px 3px rgba(13, 27, 62, 0.04);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .aviso-institucional.aviso-azul {
+    background: #f0f5fb;
+    border-color: #bfdbfe;
+    border-left: 4px solid #0d1b3e;
+  }
+  .aviso-institucional.aviso-azul-secundario {
+    background: #f4f8fc;
+    border-color: #cbd5e1;
+    border-left: 4px solid #1e40af;
+  }
+  .aviso-institucional.aviso-gris {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+    border-left: 4px solid #64748b;
+  }
+  .aviso-header-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 14px;
+    background: transparent;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: #0d1b3e;
+    transition: background-color 0.15s ease-in-out;
+  }
+  .aviso-header-btn:hover {
+    background-color: rgba(13, 27, 62, 0.03);
+  }
+  .aviso-header-btn:focus-visible {
+    outline: 2px solid #0d1b3e;
+    outline-offset: -2px;
+  }
+  .aviso-chevron {
+    transition: transform 0.2s ease-in-out;
+    color: #475569;
+    font-size: 0.78rem;
+  }
+  .aviso-header-btn.collapsed .aviso-chevron {
+    transform: rotate(180deg);
+  }
+  .aviso-contenido {
+    padding: 8px 14px 11px 14px;
+    font-size: 0.85rem;
+    color: #334155;
+    border-top: 1px solid rgba(203, 213, 225, 0.6);
+    line-height: 1.5;
+  }
+  .badge-institucional-azul {
+    background-color: #0d1b3e;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.76rem;
+    padding: 4px 9px;
+    border-radius: 6px;
+  }
+  .badge-institucional-azul-soft {
+    background-color: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+    font-weight: 600;
+    font-size: 0.76rem;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .badge-institucional-gris {
+    background-color: #64748b;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.76rem;
+    padding: 4px 9px;
+    border-radius: 6px;
   }
   .hist-tabla td {
     vertical-align: top;
@@ -202,15 +288,10 @@
 
 {{-- ── Cabecera institucional del Expediente ── --}}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('oac.expedientes.index') }}" class="btn btn-sm btn-outline-secondary">Volver al listado</a>
+  <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('oac.expedientes.index') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="fa-solid fa-arrow-left me-1"></i> Volver al listado
+  </a>
 </div>
-
-@if (session('ok'))
-  <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
-    {{ session('ok') }}
-    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-  </div>
-@endif
 @if ($errors->any())
   <div class="alert alert-danger alert-dismissible fade show py-2 mb-3" role="alert">
     <strong>Revise los siguientes errores:</strong>
@@ -223,44 +304,131 @@
 
 {{-- ── Banner Regla de Negocio: Lapso de Anticipación para Confirmar Datos ── --}}
 @if ($e->data_confirmed_at)
-  <div class="alert alert-success py-2 px-3 small mb-3 border d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div>
-      <strong>Conformidad de datos validada:</strong> El denunciante revisó y confirmó sus datos el {{ $fecha($e->data_confirmed_at) }}.
+  <div class="aviso-institucional aviso-azul mb-3">
+    <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong>Conformidad de datos validada</strong>
+        <span class="badge-institucional-azul">Validado por el ciudadano</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+        <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(13,27,62,0.06);">
+          <i class="fa-solid fa-chevron-up aviso-chevron"></i>
+        </span>
+      </div>
+    </button>
+    <div class="collapse show" id="collapseAvisoAnticipacion">
+      <div class="aviso-contenido">
+        El denunciante revisó y confirmó sus datos el {{ $fecha($e->data_confirmed_at) }}.
+      </div>
     </div>
-    <span class="badge bg-success text-white">Validado por el ciudadano</span>
   </div>
 @elseif ($confirmacionVigente)
-  <div class="alert alert-warning py-2 px-3 small mb-3 border d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div>
-      <strong>Lapso de anticipación activo:</strong> El denunciante dispone de {{ $diasRestantesConfirmacion }} día(s) (hasta el {{ $fechaCorta($e->data_confirmation_deadline) }}) para revisar, validar o rectificar sus datos antes de la formalización del expediente.
+  <div class="aviso-institucional aviso-azul mb-3">
+    <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong>Lapso de anticipación activo:</strong>
+        <span class="badge-institucional-azul">Lapso activo ({{ $diasRestantesConfirmacion }} d)</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+        <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(13,27,62,0.06);">
+          <i class="fa-solid fa-chevron-up aviso-chevron"></i>
+        </span>
+      </div>
+    </button>
+    <div class="collapse show" id="collapseAvisoAnticipacion">
+      <div class="aviso-contenido">
+        <div>El denunciante dispone de {{ $diasRestantesConfirmacion }} día(s) (hasta el {{ $fechaCorta($e->data_confirmation_deadline) }}) para revisar, validar o rectificar sus datos antes de la formalización del expediente.</div>
+        @if ($puedeEscribir)
+          <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <span class="small text-muted">¿El ciudadano ya se presentó a verificar sus datos o consignar recaudos?</span>
+            <form method="POST" action="{{ route('oac.expedientes.validarComparecencia', $e) }}" class="m-0">
+              @csrf
+              <button type="submit" class="btn btn-sm btn-cgp fw-bold py-1 px-3" onclick="return confirm('¿Confirmar que el ciudadano se presentó en sede, validó la conformidad de sus datos y entregó los documentos?');">
+                Marcar comparecencia y entrega de documentos
+              </button>
+            </form>
+          </div>
+        @endif
+      </div>
     </div>
-    <span class="badge bg-warning text-dark">Lapso activo ({{ $diasRestantesConfirmacion }} d)</span>
   </div>
 @elseif ($confirmacionVencida)
-  <div class="alert alert-light py-2 px-3 small mb-3 border text-muted d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div>
-      <strong>Lapso de anticipación:</strong> Concluyó el {{ $fechaCorta($e->data_confirmation_deadline) }}. Expediente procedente para formalización administrativa.
+  <div class="aviso-institucional aviso-gris mb-3">
+    <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong>Lapso de anticipación</strong>
+        <span class="badge-institucional-gris">Lapso concluido</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+        <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(100,116,139,0.1);">
+          <i class="fa-solid fa-chevron-up aviso-chevron"></i>
+        </span>
+      </div>
+    </button>
+    <div class="collapse show" id="collapseAvisoAnticipacion">
+      <div class="aviso-contenido">
+        Concluyó el {{ $fechaCorta($e->data_confirmation_deadline) }}. Expediente procedente para formalización administrativa.
+      </div>
     </div>
-    <span class="badge bg-secondary">Lapso concluido</span>
   </div>
 @endif
 
 @if (!empty($subsanacionVigente))
-  <div class="alert alert-info py-2 px-3 small mb-3 border d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div>
-      <strong>Lapso de subsanación activo (Oficio Circular N° 01-00-499):</strong> Vence el {{ $fechaCorta($e->subsanation_deadline) }} ({{ $diasHabilesSubsanacion }} día(s) hábil(es) restante(s)).
-      @if ($e->subsanation_missing_docs)
-        <span class="d-block mt-1"><strong>Recaudos solicitados:</strong> {{ $e->subsanation_missing_docs }}</span>
-      @endif
+  <div class="aviso-institucional aviso-azul-secundario mb-3">
+    <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoSubsanacion" aria-expanded="true" aria-controls="collapseAvisoSubsanacion">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong>Lapso de subsanación activo (Oficio Circular N° 01-00-499):</strong>
+        <span class="badge-institucional-azul-soft">En subsanación ({{ $diasHabilesSubsanacion }} d. hábiles)</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+        <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(30,64,175,0.08);">
+          <i class="fa-solid fa-chevron-up aviso-chevron"></i>
+        </span>
+      </div>
+    </button>
+    <div class="collapse show" id="collapseAvisoSubsanacion">
+      <div class="aviso-contenido">
+        <div>Vence el {{ $fechaCorta($e->subsanation_deadline) }} ({{ $diasHabilesSubsanacion }} día(s) hábil(es) restante(s)).</div>
+        @if ($e->subsanation_missing_docs)
+          <div class="mt-1"><strong>Recaudos solicitados:</strong> {{ $e->subsanation_missing_docs }}</div>
+        @endif
+        @if ($puedeEscribir)
+          <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <span class="small text-muted">¿El ciudadano ya consignó los recaudos requeridos en sede OAC?</span>
+            <form method="POST" action="{{ route('oac.expedientes.validarComparecencia', $e) }}" class="m-0">
+              @csrf
+              <button type="submit" class="btn btn-sm btn-cgp fw-bold py-1 px-3" onclick="return confirm('¿Confirmar la recepción de recaudos y comparecencia del ciudadano?');">
+                Marcar recaudos consignados
+              </button>
+            </form>
+          </div>
+        @endif
+      </div>
     </div>
-    <span class="badge bg-info text-dark">En subsanación ({{ $diasHabilesSubsanacion }} d. hábiles)</span>
   </div>
 @elseif (!empty($subsanacionVencida))
-  <div class="alert alert-danger py-2 px-3 small mb-3 border d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <div>
-      <strong>Lapso de subsanación vencido:</strong> El plazo de 5 días hábiles concluyó el {{ $fechaCorta($e->subsanation_deadline) }} sin registro de subsanación. Puede procederse a inadmisión/archivo (<em>Improcedente / desestimado y archivado</em>).
+  <div class="aviso-institucional aviso-gris mb-3">
+    <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoSubsanacion" aria-expanded="true" aria-controls="collapseAvisoSubsanacion">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong>Lapso de subsanación vencido</strong>
+        <span class="badge-institucional-gris">Subsanación vencida</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+        <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(100,116,139,0.1);">
+          <i class="fa-solid fa-chevron-up aviso-chevron"></i>
+        </span>
+      </div>
+    </button>
+    <div class="collapse show" id="collapseAvisoSubsanacion">
+      <div class="aviso-contenido">
+        El plazo de 5 días hábiles concluyó el {{ $fechaCorta($e->subsanation_deadline) }} sin registro de subsanación. Puede procederse a inadmisión/archivo (<em>Improcedente / desestimado y archivado</em>).
+      </div>
     </div>
-    <span class="badge bg-danger">Subsanación vencida</span>
   </div>
 @endif
 
@@ -268,7 +436,7 @@
      BARRA DE NAVEGACIÓN (HISTORIAL PRIMERO)
 ══════════════════════════════════════════════════ --}}
 <div class="barra-acciones" role="tablist" aria-label="Secciones del expediente">
-  <span class="text-muted small fw-semibold align-self-center me-1">Sección:</span>
+  <span class="text-muted small fw-semibold align-self-center me-1 d-none d-sm-inline">Sección:</span>
   <button type="button" data-target="seccion-historial" class="btn-accion {{ $seccionActiva === 'seccion-historial' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-historial' ? 'true' : 'false' }}">Historial y Actuaciones</button>
   <button type="button" data-target="seccion-expediente" class="btn-accion {{ $seccionActiva === 'seccion-expediente' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-expediente' ? 'true' : 'false' }}">Expediente</button>
   <button type="button" data-target="seccion-valoracion-asignacion" class="btn-accion {{ $seccionActiva === 'seccion-valoracion-asignacion' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-valoracion-asignacion' ? 'true' : 'false' }}">Valoración y Asignación</button>
@@ -372,7 +540,10 @@
                     <div class="row g-2">
                       <div class="col-12 col-md-4 min-w-0">
                         <label class="form-label-sm" for="closure_auto_number">N° de Auto / Resolución</label>
-                        <input type="text" name="closure_auto_number" id="closure_auto_number" class="form-control form-control-sm" maxlength="100" placeholder="Ej. CMP-DAC-AC-001-2026" value="{{ old('closure_auto_number', $e->closure_auto_number) }}">
+                        <input type="text" name="closure_auto_number" id="closure_auto_number" class="form-control form-control-sm" maxlength="100" placeholder="Ej. CMP-DAC-AC-001-2026" list="dl_auto_cierre_sugeridos" value="{{ old('closure_auto_number', $e->closure_auto_number ?: $codigoAutoCierre) }}">
+                        <datalist id="dl_auto_cierre_sugeridos">
+                          <option value="{{ $codigoAutoCierre }}">Correlativo automático sugerido</option>
+                        </datalist>
                       </div>
                       <div class="col-12 col-md-4 min-w-0">
                         <label class="form-label-sm" for="closure_auto_date">Fecha del Auto</label>
@@ -466,6 +637,7 @@
                   $isReferral       = $h->action_type === 'REFERRAL';
                   $isDerivation     = $h->action_type === 'DERIVATION'  || ($h->payload['accion'] ?? '') === 'DERIVATION';
                   $isCitizenResp    = $h->action_type === 'CITIZEN_RESPONSE' || ($h->payload['accion'] ?? '') === 'CITIZEN_RESPONSE';
+                  $isDocCheck       = $h->action_type === 'DOCUMENT_CHECK';
 
                   $codigoDestino    = $h->payload['a'] ?? '';
                   $nombreEstadoHist = $etiquetasFaseEstado[$codigoDestino]
@@ -478,6 +650,7 @@
                     $isReferral       => 'Derivación a unidad competente',
                     $isDerivation     => 'Derivación formal registrada',
                     $isCitizenResp    => 'Respuesta ciudadana emitida',
+                    $isDocCheck       => 'Verificación de recaudos y comparecencia',
                     default           => 'Constancia / diligencia registrada',
                   };
                 @endphp
@@ -726,8 +899,16 @@
                 <input type="date" name="physical_docs_date" id="physical_docs_date" class="form-control form-control-sm" max="{{ now()->format('Y-m-d') }}" value="{{ old('physical_docs_date', $e->physical_docs_date ? \Illuminate\Support\Carbon::parse($e->physical_docs_date)->format('Y-m-d') : now()->format('Y-m-d')) }}">
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label-sm mb-0" for="physical_file_number">N° Exp. físico <span class="text-muted">(opc.)</span></label>
-                <input type="text" name="physical_file_number" id="physical_file_number" class="form-control form-control-sm" maxlength="50" placeholder="Ej. CMP-DAC-D-01-26" value="{{ old('physical_file_number', $e->physical_file_number) }}">
+                <div class="d-flex justify-content-between align-items-center mb-0">
+                  <label class="form-label-sm mb-0" for="physical_file_number">N° Exp. físico</label>
+                  <button type="button" class="btn btn-link p-0 text-decoration-none text-primary small fw-semibold" style="font-size: 0.72rem;" onclick="generarExpFisicoAuto()" title="Autocompletar código de expediente físico">Auto</button>
+                </div>
+                <div class="input-group input-group-sm">
+                  <input type="text" name="physical_file_number" id="physical_file_number" class="form-control form-control-sm" maxlength="50" placeholder="Ej. CMP-DAC-D-01-26" list="dl_exp_fisico" value="{{ old('physical_file_number', $e->physical_file_number ?: $codigoExpedienteFisico) }}">
+                </div>
+                <datalist id="dl_exp_fisico">
+                  <option value="{{ $codigoExpedienteFisico }}">Correlativo expediente físico</option>
+                </datalist>
               </div>
               <div class="col-12 col-md-2 d-grid">
                 <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">Guardar</button>
@@ -822,11 +1003,6 @@
 
         {{-- Formulario de Asignación / Reasignación (Tabla de Funcionarios) --}}
         @if ($puedeEscribir)
-          @php
-            $areasFuncionarios = $funcionarios->pluck('area_direccion')->unique()->values();
-            $cargosFuncionarios = $funcionarios->pluck('cargo')->unique()->values();
-            $figurasFuncionarios = $funcionarios->pluck('figura')->unique()->values();
-          @endphp
           <div class="mb-4 pb-4 border-bottom">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
               <button class="btn btn-sm btn-outline-primary fw-semibold" type="button"
@@ -860,7 +1036,7 @@
                     </select>
                   </div>
                   <div class="col-12 col-md-6 min-w-0">
-                    <label class="form-label-sm" for="filtro_func_cargo">2. Cargo</label>
+                    <label class="form-label-sm" for="filtro_func_cargo">2. Cargo (Estructura Organizativa)</label>
                     <select id="filtro_func_cargo" class="form-select form-select-sm">
                       <option value="">Todos los cargos…</option>
                       @foreach ($cargosFuncionarios as $cargoF)
@@ -869,7 +1045,7 @@
                     </select>
                   </div>
                   <div class="col-12 col-md-6 min-w-0">
-                    <label class="form-label-sm" for="filtro_func_figura">3. Figura</label>
+                    <label class="form-label-sm" for="filtro_func_figura">3. Figura (Procedimental)</label>
                     <select id="filtro_func_figura" class="form-select form-select-sm">
                       <option value="">Todas las figuras…</option>
                       @foreach ($figurasFuncionarios as $figF)
@@ -1026,12 +1202,8 @@
             <div class="fw-bold small text-uppercase text-muted mb-2">Última derivación registrada</div>
             <div class="row g-2">
               <div class="col-12 col-sm-6 min-w-0">
-                <div class="dato-label">Ámbito de competencia</div>
-                <div class="dato-valor">{{ $e->deriv_scope }}</div>
-              </div>
-              <div class="col-12 col-sm-6 min-w-0">
-                <div class="dato-label">Tipo de destino</div>
-                <div class="dato-valor">{{ $e->deriv_dest_type }}</div>
+                <div class="dato-label">Ámbito de competencia / Ente al que se remite</div>
+                <div class="dato-valor">{{ $e->deriv_scope ?: $e->deriv_dest_type }}</div>
               </div>
               @if ($e->deriv_unit)
               <div class="col-12 col-sm-6 min-w-0">
@@ -1054,35 +1226,24 @@
           @csrf
           <input type="hidden" name="_seccion_activa" value="seccion-remision-notificacion">
 
-          {{-- 1. Ámbito de competencia --}}
+          {{-- Ámbito de competencia (Ente u Órgano al que se remitirá el trámite) --}}
           <div class="mb-3">
-            <label class="form-label-sm" for="deriv_scope">1. Ámbito de competencia <span class="req">*</span></label>
+            <label class="form-label-sm" for="deriv_scope">Ámbito de competencia (Ente u Órgano al que se remitirá el trámite) <span class="req">*</span></label>
             <select name="deriv_scope" id="deriv_scope" class="form-select form-select-sm @error('deriv_scope') is-invalid @enderror" required>
-              <option value="">Seleccione el ámbito…</option>
-              <option value="Competencia de la Contraloría del Municipio Páez" @selected(old('deriv_scope', $e->deriv_scope) === 'Competencia de la Contraloría del Municipio Páez')>Competencia de la Contraloría del Municipio Páez</option>
-              <option value="Contraloría General de la República Bolivariana de Venezuela (CGR)" @selected(old('deriv_scope', $e->deriv_scope) === 'Contraloría General de la República Bolivariana de Venezuela (CGR)')>Contraloría General de la República Bolivariana de Venezuela (CGR)</option>
-              <option value="Unidad de Auditoría Interna (UAI)" @selected(old('deriv_scope', $e->deriv_scope) === 'Unidad de Auditoría Interna (UAI)')>Unidad de Auditoría Interna (UAI)</option>
-              <option value="Órgano o ente con competencia" @selected(old('deriv_scope', $e->deriv_scope) === 'Órgano o ente con competencia')>Órgano o ente con competencia</option>
+              <option value="">Seleccione el ente u órgano de destino…</option>
+              <option value="Contraloría del Municipio Páez" @selected(old('deriv_scope', $e->deriv_scope ?: $e->deriv_dest_type) === 'Contraloría del Municipio Páez' || old('deriv_scope', $e->deriv_scope) === 'Competencia de la Contraloría del Municipio Páez')>Contraloría del Municipio Páez</option>
+              <option value="Contraloría General de la República Bolivariana de Venezuela (CGR)" @selected(old('deriv_scope', $e->deriv_scope ?: $e->deriv_dest_type) === 'Contraloría General de la República Bolivariana de Venezuela (CGR)')>Contraloría General de la República Bolivariana de Venezuela (CGR)</option>
+              <option value="Unidad de Auditoría Interna" @selected(old('deriv_scope', $e->deriv_scope ?: $e->deriv_dest_type) === 'Unidad de Auditoría Interna' || old('deriv_scope', $e->deriv_scope) === 'Unidad de Auditoría Interna (UAI)')>Unidad de Auditoría Interna</option>
+              <option value="Órgano o ente con competencia" @selected(old('deriv_scope', $e->deriv_scope ?: $e->deriv_dest_type) === 'Órgano o ente con competencia')>Órgano o ente con competencia</option>
             </select>
+            <input type="hidden" name="deriv_dest_type" id="deriv_dest_type" value="{{ old('deriv_dest_type', $e->deriv_dest_type ?: $e->deriv_scope) }}">
+            <div class="form-text texto-ajustable">Indique la institución u órgano al cual será remitido el presente trámite.</div>
             @error('deriv_scope') <div class="invalid-feedback">{{ $message }}</div> @enderror
           </div>
 
-          {{-- 2. Tipo de destino / Instancia --}}
-          <div class="mb-3">
-            <label class="form-label-sm" for="deriv_dest_type">2. Tipo de destino / Instancia <span class="req">*</span></label>
-            <select name="deriv_dest_type" id="deriv_dest_type" class="form-select form-select-sm @error('deriv_dest_type') is-invalid @enderror" required>
-              <option value="">Seleccione el tipo de destino…</option>
-              <option value="Contraloría del Municipio Páez" @selected(old('deriv_dest_type', $e->deriv_dest_type) === 'Contraloría del Municipio Páez')>Contraloría del Municipio Páez</option>
-              <option value="Contraloría General de la República Bolivariana de Venezuela (CGR)" @selected(old('deriv_dest_type', $e->deriv_dest_type) === 'Contraloría General de la República Bolivariana de Venezuela (CGR)')>Contraloría General de la República Bolivariana de Venezuela (CGR)</option>
-              <option value="Unidad de Auditoría Interna" @selected(old('deriv_dest_type', $e->deriv_dest_type) === 'Unidad de Auditoría Interna')>Unidad de Auditoría Interna</option>
-              <option value="Órgano o ente con competencia" @selected(old('deriv_dest_type', $e->deriv_dest_type) === 'Órgano o ente con competencia')>Órgano o ente con competencia</option>
-            </select>
-            @error('deriv_dest_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
-          </div>
-
-          {{-- 3a. Direcciones o departamentos de la Contraloría del Municipio Páez --}}
+          {{-- Direcciones o departamentos de la Contraloría del Municipio Páez --}}
           <div class="mb-3" id="bloque-deriv-cmp" style="display:none;">
-            <label class="form-label-sm" for="deriv_unit_cmp">3. Dirección o departamento de la Contraloría del Municipio Páez</label>
+            <label class="form-label-sm" for="deriv_unit_cmp">Dirección o departamento de la Contraloría del Municipio Páez</label>
             <select name="deriv_unit" id="deriv_unit_cmp" class="form-select form-select-sm" disabled>
               <option value="">Seleccione la dirección o departamento…</option>
               @foreach ($unidades as $un)
@@ -1091,9 +1252,9 @@
             </select>
           </div>
 
-          {{-- 3b. Unidad interna de la Contraloría (al elegir Unidad de Auditoría Interna) --}}
+          {{-- Unidad interna de la Contraloría (al elegir Unidad de Auditoría Interna) --}}
           <div class="mb-3" id="bloque-deriv-uai" style="display:none;">
-            <label class="form-label-sm" for="deriv_unit_uai">3. Unidad interna de la Contraloría</label>
+            <label class="form-label-sm" for="deriv_unit_uai">Unidad interna de la Contraloría</label>
             <select name="deriv_unit" id="deriv_unit_uai" class="form-select form-select-sm" disabled>
               <option value="">Seleccione la unidad interna…</option>
               @foreach ($unidadesInternasContraloria as $uInterna)
@@ -1102,40 +1263,32 @@
             </select>
           </div>
 
-          {{-- 3c. Órgano o ente con competencia (solo para Órgano o ente con competencia) --}}
+          {{-- Órgano o ente con competencia (solo para Órgano o ente con competencia) --}}
           <div class="mb-3" id="bloque-deriv-ente-externo" style="display:none;">
-            <label class="form-label-sm" for="deriv_external_entity">3. Órgano o ente con competencia (o detalle de la instancia)</label>
+            <label class="form-label-sm" for="deriv_external_entity">Órgano o ente con competencia (o detalle de la instancia)</label>
             <input type="text" name="deriv_external_entity" id="deriv_external_entity" class="form-control form-control-sm" maxlength="500"
-              placeholder="Ej. Órgano o ente con competencia (hidrológica, alcaldía, ente prestador del servicio…)"
+              placeholder="Ej. Hidrológica, Alcaldía, ente prestador del servicio…"
               value="{{ old('deriv_external_entity', $e->deriv_external_entity) }}">
             <div class="form-text texto-ajustable">Indique el órgano, ente o prestador del servicio con competencia según la materia del caso.</div>
           </div>
 
           <div class="row g-3 mb-3">
             <div class="col-12 col-sm-6 min-w-0">
-              <label class="form-label-sm" for="deriv_office_number">4. Número de oficio de remisión</label>
+              <label class="form-label-sm" for="deriv_office_number">Número de oficio de remisión</label>
               <input type="text" name="deriv_office_number" id="deriv_office_number" class="form-control form-control-sm" maxlength="80"
                 placeholder="Ej. CMP-DAC-OF-001-2026"
-                value="{{ old('deriv_office_number', $e->deriv_office_number) }}">
+                value="{{ old('deriv_office_number', $e->deriv_office_number ?: $codigoOficioRemision) }}">
             </div>
             <div class="col-12 col-sm-6 min-w-0">
               <label class="form-label-sm" for="deriv_office_date">Fecha de remisión</label>
               <input type="date" name="deriv_office_date" id="deriv_office_date" class="form-control form-control-sm"
                 max="{{ now()->format('Y-m-d') }}"
-                value="{{ old('deriv_office_date', $e->deriv_office_date ? \Illuminate\Support\Carbon::parse($e->deriv_office_date)->format('Y-m-d') : '') }}">
+                value="{{ old('deriv_office_date', $e->deriv_office_date ? \Illuminate\Support\Carbon::parse($e->deriv_office_date)->format('Y-m-d') : now()->format('Y-m-d')) }}">
             </div>
           </div>
 
           <div class="mb-3">
-            <label class="form-label-sm" for="deriv_letter_url">5. Enlace o soporte del oficio de derivación</label>
-            <input type="url" name="deriv_letter_url" id="deriv_letter_url" class="form-control form-control-sm @error('deriv_letter_url') is-invalid @enderror"
-              maxlength="500" placeholder="https://…"
-              value="{{ old('deriv_letter_url', $e->deriv_letter_url) }}">
-            @error('deriv_letter_url') <div class="invalid-feedback">{{ $message }}</div> @enderror
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label-sm" for="deriv_fundamento">6. Fundamento de valoración / Norma o criterio</label>
+            <label class="form-label-sm" for="deriv_fundamento">Fundamento de valoración / Norma o criterio</label>
             <textarea name="deriv_fundamento" id="deriv_fundamento" class="form-control form-control-sm" rows="2" maxlength="3000"
               placeholder="Encuadre jurídico o razón de competencia/incompetencia…">{{ old('deriv_fundamento', $e->deriv_fundamento) }}</textarea>
           </div>
@@ -1180,13 +1333,13 @@
                     <label class="form-label-sm" for="deriv_citizen_notified_at">Fecha del aviso previo</label>
                     <input type="date" name="deriv_citizen_notified_at" id="deriv_citizen_notified_at" class="form-control form-control-sm"
                       max="{{ now()->format('Y-m-d') }}"
-                      value="{{ old('deriv_citizen_notified_at', $e->deriv_citizen_notified_at ? \Illuminate\Support\Carbon::parse($e->deriv_citizen_notified_at)->format('Y-m-d') : '') }}">
+                      value="{{ old('deriv_citizen_notified_at', $e->deriv_citizen_notified_at ? \Illuminate\Support\Carbon::parse($e->deriv_citizen_notified_at)->format('Y-m-d') : now()->format('Y-m-d')) }}">
                   </div>
                   <div class="col-12 col-sm-6 min-w-0">
                     <label class="form-label-sm" for="deriv_citizen_notified_ref">Referencia o N° de oficio / constancia</label>
                     <input type="text" name="deriv_citizen_notified_ref" id="deriv_citizen_notified_ref" class="form-control form-control-sm"
                       maxlength="200" placeholder="Ej. CMP-DAC-NOT-001-2026"
-                      value="{{ old('deriv_citizen_notified_ref', $e->deriv_citizen_notified_ref) }}">
+                      value="{{ old('deriv_citizen_notified_ref', $e->deriv_citizen_notified_ref ?: $codigoNotificacion) }}">
                   </div>
                 </div>
               </div>
@@ -1373,8 +1526,14 @@
               <label class="form-label-sm" for="issued_by_cargo">Cargo del firmante <span class="req">*</span></label>
               <input type="text" name="issued_by_cargo" id="issued_by_cargo" class="form-control form-control-sm @error('issued_by_cargo') is-invalid @enderror"
                 maxlength="200" required
-                placeholder="Ej. Director(a) de la DAC, Contralora Municipal"
-                value="{{ old('issued_by_cargo') }}">
+                list="dl-cargos-organigrama-firmante"
+                placeholder="Seleccione o escriba el cargo del firmante"
+                value="{{ old('issued_by_cargo', auth()->user()?->jobPosition?->title ?? 'Director(a) de Atención al Ciudadano') }}">
+              <datalist id="dl-cargos-organigrama-firmante">
+                @foreach (\App\Support\DacEstados::CARGOS_COMPETENTES as $cgCompetente)
+                  <option value="{{ $cgCompetente }}">{{ $cgCompetente }}</option>
+                @endforeach
+              </datalist>
               @error('issued_by_cargo') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
           </div>
@@ -1476,8 +1635,9 @@
     }, true);
   }
 
+  const derivScope = document.getElementById('deriv_scope');
   const derivDestType = document.getElementById('deriv_dest_type');
-  if (derivDestType) {
+  if (derivScope) {
     const bloqueCmp     = document.getElementById('bloque-deriv-cmp');
     const bloqueUai     = document.getElementById('bloque-deriv-uai');
     const bloqueExterno = document.getElementById('bloque-deriv-ente-externo');
@@ -1487,14 +1647,22 @@
     const inputExterno  = document.getElementById('deriv_external_entity');
 
     const actualizarDestino = () => {
-      const v = derivDestType.value;
-      const esCmp     = v === 'Contraloría del Municipio Páez';
-      const esUai     = v === 'Unidad de Auditoría Interna';
-      const esExterno = v === 'Órgano o ente con competencia';
+      const v = derivScope.value || '';
+      const esCmp     = v.includes('Contraloría del Municipio Páez');
+      const esUai     = v.includes('Auditoría Interna');
+      const esExterno = v.includes('Órgano') || v.includes('competencia');
 
-      bloqueCmp.style.display     = esCmp ? '' : 'none';
-      bloqueUai.style.display     = esUai ? '' : 'none';
-      bloqueExterno.style.display = esExterno ? '' : 'none';
+      if (derivDestType) {
+        if (esCmp) derivDestType.value = 'Contraloría del Municipio Páez';
+        else if (esUai) derivDestType.value = 'Unidad de Auditoría Interna';
+        else if (v.includes('Contraloría General')) derivDestType.value = 'Contraloría General de la República Bolivariana de Venezuela (CGR)';
+        else if (esExterno) derivDestType.value = 'Órgano o ente con competencia';
+        else derivDestType.value = v;
+      }
+
+      if (bloqueCmp) bloqueCmp.style.display     = esCmp ? '' : 'none';
+      if (bloqueUai) bloqueUai.style.display     = esUai ? '' : 'none';
+      if (bloqueExterno) bloqueExterno.style.display = esExterno ? '' : 'none';
 
       if (selectCmp) {
         selectCmp.disabled = !esCmp;
@@ -1508,59 +1676,261 @@
         inputExterno.disabled = !esExterno;
         inputExterno.required = esExterno;
       }
+
+      // Autocompletado automático institucional del número de oficio si está vacío
+      const inputNumOficio = document.getElementById('deriv_office_number');
+      if (inputNumOficio && !inputNumOficio.value.trim() && codOficioDefault) {
+        inputNumOficio.value = codOficioDefault;
+      }
     };
 
-    derivDestType.addEventListener('change', actualizarDestino);
+    derivScope.addEventListener('change', actualizarDestino);
     actualizarDestino();
   }
 
-  // Filtrado en cascada para la tabla de funcionarios en Valoración y Asignación
+  // Filtrado y autocompletado en cascada inteligente para Valoración y Asignación
   (function () {
-    const fArea = document.getElementById('filtro_func_area');
-    const fCargo = document.getElementById('filtro_func_cargo');
+    const fArea   = document.getElementById('filtro_func_area');
+    const fCargo  = document.getElementById('filtro_func_cargo');
     const fFigura = document.getElementById('filtro_func_figura');
     const selFunc = document.getElementById('funcionario_id');
     if (!selFunc) return;
 
-    const opcionesOriginales = Array.from(selFunc.options).slice(1);
+    // Directorio completo de funcionarios activos
+    const directorio = @json($directorioFuncionariosJson);
+    const cargosBase = @json($cargosFuncionarios);
+    const figurasBase = @json($figurasFuncionarios);
 
-    function filtrarFuncionarios() {
-      const a = fArea ? fArea.value : '';
-      const c = fCargo ? fCargo.value : '';
-      const fig = fFigura ? fFigura.value : '';
-      const actual = selFunc.value;
-
-      while (selFunc.options.length > 1) selFunc.remove(1);
-
-      opcionesOriginales.forEach(opt => {
-        const matchArea = !a || opt.dataset.area === a;
-        const matchCargo = !c || opt.dataset.cargo === c;
-        const matchFigura = !fig || opt.dataset.figura === fig;
-        if (matchArea && matchCargo && matchFigura) {
-          selFunc.appendChild(opt);
-        }
+    function poblarSelect(el, lista, placeholder, valorActual) {
+      if (!el) return;
+      el.innerHTML = '';
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = placeholder;
+      el.appendChild(def);
+      lista.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        if (item === valorActual) opt.selected = true;
+        el.appendChild(opt);
       });
+    }
 
-      if (Array.from(selFunc.options).some(o => o.value === actual)) {
-        selFunc.value = actual;
+    function poblarFuncionarios(lista, valorSeleccionado) {
+      selFunc.innerHTML = '';
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = lista.length === 1 
+        ? 'Funcionario seleccionado automáticamente' 
+        : (lista.length > 1 ? `Seleccione funcionario (${lista.length} disponibles)…` : 'Seleccione funcionario…');
+      selFunc.appendChild(def);
+
+      lista.forEach(fn => {
+        const opt = document.createElement('option');
+        opt.value = fn.id;
+        opt.dataset.area = fn.area;
+        opt.dataset.cargo = fn.cargo;
+        opt.dataset.figura = fn.figura;
+        opt.textContent = `${fn.nombre} — ${fn.figura}`;
+        if (String(fn.id) === String(valorSeleccionado)) opt.selected = true;
+        selFunc.appendChild(opt);
+      });
+    }
+
+    let enProceso = false;
+
+    // 1. Cuando se elige el Cargo:
+    if (fCargo) {
+      fCargo.addEventListener('change', function () {
+        if (enProceso) return;
+        enProceso = true;
+
+        const cargo = fCargo.value;
+        if (!cargo) {
+          if (fArea && fArea.value) {
+            filtrarPorArea(fArea.value, false);
+          } else {
+            poblarSelect(fCargo, cargosBase, 'Todos los cargos…', '');
+            poblarSelect(fFigura, figurasBase, 'Todas las figuras…', '');
+            poblarFuncionarios(directorio, '');
+          }
+          enProceso = false;
+          return;
+        }
+
+        const funcsCargo = directorio.filter(f => f.cargo === cargo);
+        if (funcsCargo.length > 0) {
+          // Completar automáticamente el área y figura correspondientes al cargo
+          if (fArea) fArea.value = funcsCargo[0].area;
+          if (fFigura) fFigura.value = funcsCargo[0].figura;
+
+          // Si el cargo tiene un único funcionario responsable:
+          // Se llena automáticamente el nombre y figura del funcionario
+          if (funcsCargo.length === 1) {
+            poblarFuncionarios(funcsCargo, funcsCargo[0].id);
+            selFunc.value = funcsCargo[0].id;
+          } else {
+            // Si hay más funcionarios responsables en la dirección/cargo:
+            // Dejar disponibles en el select únicamente los que trabajan en la dirección/despacho y cargo elegido
+            poblarFuncionarios(funcsCargo, '');
+            selFunc.value = '';
+          }
+        }
+        enProceso = false;
+      });
+    }
+
+    // 2. Cuando se elige Área / Dirección:
+    function filtrarPorArea(area, autoseleccionarUnico = true) {
+      if (!area) {
+        poblarSelect(fCargo, cargosBase, 'Todos los cargos…', '');
+        poblarSelect(fFigura, figurasBase, 'Todas las figuras…', '');
+        poblarFuncionarios(directorio, '');
+        return;
+      }
+
+      const funcsArea = directorio.filter(f => f.area === area);
+      const cargosArea = Array.from(new Set(funcsArea.map(f => f.cargo)));
+      const figurasArea = Array.from(new Set(funcsArea.map(f => f.figura)));
+
+      poblarSelect(fCargo, cargosArea, 'Todos los cargos de la dirección…', '');
+      poblarSelect(fFigura, figurasArea, 'Todas las figuras de la dirección…', '');
+
+      // Si en la dirección hay un único funcionario responsable:
+      // se llena automáticamente con la figura y nombre del funcionario responsable
+      if (funcsArea.length === 1 && autoseleccionarUnico) {
+        if (fCargo) fCargo.value = funcsArea[0].cargo;
+        if (fFigura) fFigura.value = funcsArea[0].figura;
+        poblarFuncionarios(funcsArea, funcsArea[0].id);
+        selFunc.value = funcsArea[0].id;
       } else {
+        // En los casos donde hay más funcionarios responsables en la dirección:
+        // solo dejar disponibles en el select los que trabajan en la dirección o despacho elegido
+        poblarFuncionarios(funcsArea, '');
         selFunc.value = '';
       }
     }
 
-    [fArea, fCargo, fFigura].forEach(el => {
-      if (el) el.addEventListener('change', filtrarFuncionarios);
+    if (fArea) {
+      fArea.addEventListener('change', function () {
+        if (enProceso) return;
+        enProceso = true;
+        filtrarPorArea(fArea.value, true);
+        enProceso = false;
+      });
+    }
+
+    // 3. Cuando se elige Figura:
+    if (fFigura) {
+      fFigura.addEventListener('change', function () {
+        if (enProceso) return;
+        enProceso = true;
+        const figura = fFigura.value;
+        if (figura) {
+          const funcsFig = directorio.filter(f => f.figura === figura);
+          if (funcsFig.length === 1) {
+            if (fArea) fArea.value = funcsFig[0].area;
+            if (fCargo) fCargo.value = funcsFig[0].cargo;
+            poblarFuncionarios(funcsFig, funcsFig[0].id);
+            selFunc.value = funcsFig[0].id;
+          } else if (funcsFig.length > 1) {
+            if (fArea) fArea.value = funcsFig[0].area;
+            poblarFuncionarios(funcsFig, '');
+            selFunc.value = '';
+          }
+        }
+        enProceso = false;
+      });
+    }
+
+    // 4. Cuando se elige el Funcionario directamente:
+    selFunc.addEventListener('change', function () {
+      if (enProceso) return;
+      enProceso = true;
+      const fnId = selFunc.value;
+      if (fnId) {
+        const fn = directorio.find(x => x.id === fnId);
+        if (fn) {
+          if (fArea) fArea.value = fn.area;
+          if (fCargo) {
+            if (!Array.from(fCargo.options).some(o => o.value === fn.cargo)) {
+              const opt = document.createElement('option');
+              opt.value = fn.cargo;
+              opt.textContent = fn.cargo;
+              fCargo.appendChild(opt);
+            }
+            fCargo.value = fn.cargo;
+          }
+          if (fFigura) {
+            if (!Array.from(fFigura.options).some(o => o.value === fn.figura)) {
+              const opt = document.createElement('option');
+              opt.value = fn.figura;
+              opt.textContent = fn.figura;
+              fFigura.appendChild(opt);
+            }
+            fFigura.value = fn.figura;
+          }
+        }
+      }
+      enProceso = false;
     });
 
-    selFunc.addEventListener('change', function () {
-      const opt = selFunc.options[selFunc.selectedIndex];
-      if (opt && opt.value) {
-        if (fArea && opt.dataset.area) fArea.value = opt.dataset.area;
-        if (fCargo && opt.dataset.cargo) fCargo.value = opt.dataset.cargo;
-        if (fFigura && opt.dataset.figura) fFigura.value = opt.dataset.figura;
+    // Inicializar filtros si ya hay un funcionario seleccionado
+    if (selFunc.value) {
+      const fnActual = directorio.find(x => x.id === selFunc.value);
+      if (fnActual) {
+        if (fArea) fArea.value = fnActual.area;
+        if (fCargo) fCargo.value = fnActual.cargo;
+        if (fFigura) fFigura.value = fnActual.figura;
       }
-    });
+    }
   })();
+
+  const codOficioDefault = @json($codigoOficioRemision ?? '');
+  const codAutoCierreDefault = @json($codigoAutoCierre ?? '');
+  const codNotifDefault = @json($codigoNotificacion ?? '');
+  const codExpFisicoDefault = @json($codigoExpedienteFisico ?? '');
+
+  function generarOficioAuto() {
+    const el = document.getElementById('deriv_office_number');
+    if (el) {
+      el.value = codOficioDefault;
+      el.classList.add('is-valid');
+      setTimeout(() => el.classList.remove('is-valid'), 1200);
+      el.focus();
+    }
+  }
+
+  function generarNotifRefAuto() {
+    const el = document.getElementById('deriv_citizen_notified_ref');
+    if (el) {
+      el.value = codNotifDefault;
+      el.classList.add('is-valid');
+      setTimeout(() => el.classList.remove('is-valid'), 1200);
+      el.focus();
+    }
+  }
+
+  function generarAutoCierreAuto() {
+    const el = document.getElementById('closure_auto_number');
+    if (el) {
+      el.value = codAutoCierreDefault;
+      el.classList.add('is-valid');
+      setTimeout(() => el.classList.remove('is-valid'), 1200);
+      el.focus();
+    }
+  }
+
+  function generarExpFisicoAuto() {
+    const el = document.getElementById('physical_file_number');
+    if (el) {
+      el.value = codExpFisicoDefault;
+      el.classList.add('is-valid');
+      setTimeout(() => el.classList.remove('is-valid'), 1200);
+      el.focus();
+    }
+  }
 
   function toggleDerivNotif(cb) {
     const bloque = document.getElementById('bloque-notif-fecha');
@@ -1625,5 +1995,28 @@
   } else if (hashInicial && document.getElementById(hashInicial)) {
     activarSeccion(hashInicial, false);
   }
+
+  // Persistencia del estado desplegado/cerrado de los avisos institucionales
+  ['collapseAvisoAnticipacion', 'collapseAvisoSubsanacion'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    try {
+      const isClosed = localStorage.getItem('aviso_' + id) === 'closed';
+      if (isClosed) {
+        el.classList.remove('show');
+        const trigger = document.querySelector(`[data-bs-target="#${id}"]`);
+        if (trigger) {
+          trigger.classList.add('collapsed');
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+      }
+      el.addEventListener('hidden.bs.collapse', () => {
+        try { localStorage.setItem('aviso_' + id, 'closed'); } catch(e) {}
+      });
+      el.addEventListener('shown.bs.collapse', () => {
+        try { localStorage.setItem('aviso_' + id, 'open'); } catch(e) {}
+      });
+    } catch (e) {}
+  });
 </script>
 @endpush

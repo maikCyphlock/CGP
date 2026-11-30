@@ -19,9 +19,23 @@ class RemisionNotificacionController extends Controller
 {
     public function storeRemision(Request $request, CaseFile $expediente)
     {
+        if (empty($request->input('deriv_dest_type')) && $request->filled('deriv_scope')) {
+            $scope = $request->input('deriv_scope');
+            if (str_contains($scope, 'Contraloría del Municipio Páez')) {
+                $dest = 'Contraloría del Municipio Páez';
+            } elseif (str_contains($scope, 'Contraloría General')) {
+                $dest = 'Contraloría General de la República Bolivariana de Venezuela (CGR)';
+            } elseif (str_contains($scope, 'Auditoría Interna')) {
+                $dest = 'Unidad de Auditoría Interna';
+            } else {
+                $dest = 'Órgano o ente con competencia';
+            }
+            $request->merge(['deriv_dest_type' => $dest]);
+        }
+
         $d = $request->validate([
             'deriv_scope' => 'required|string|max:255',
-            'deriv_dest_type' => ['required', 'string', 'max:255', Rule::in(DacEstados::ENTES_REMISION)],
+            'deriv_dest_type' => ['nullable', 'string', 'max:255', Rule::in(DacEstados::ENTES_REMISION)],
             'deriv_unit' => 'nullable|string|max:255',
             'deriv_external_entity' => 'nullable|required_if:deriv_dest_type,Órgano o ente con competencia|string|max:500',
             'deriv_office_number' => 'nullable|string|max:100',

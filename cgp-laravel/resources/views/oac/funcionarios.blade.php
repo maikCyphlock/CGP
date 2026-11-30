@@ -33,13 +33,9 @@
              placeholder="Ej. Dirección de Atención al Ciudadano (DAC)"
              value="{{ old('area_direccion', $fila->area_direccion ?? '') }}">
       <datalist id="dl-areas">
-        <option value="Dirección de Atención al Ciudadano (DAC)">
-        <option value="Área de Atención de Denuncia, Quejas, Reclamos, Asesorías, Sugerencias y Peticiones (AAD)">
-        <option value="Área de Información y Promoción a la Participación Ciudadana (AIP)">
-        <option value="Despacho del Contralor(a) Municipal">
-        <option value="Dirección de Control Posterior">
-        <option value="Dirección de Determinación de Responsabilidades / Potestad Investigativa">
-        <option value="Unidad de Auditoría Interna (UAI)">
+        @foreach (\App\Support\DacEstados::AREAS_COMPETENTES as $areaComp)
+          <option value="{{ $areaComp }}">
+        @endforeach
       </datalist>
       @error('area_direccion') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
@@ -52,13 +48,19 @@
              class="form-control form-control-sm @error('cargo') is-invalid @enderror"
              maxlength="150"
              required
-             placeholder="Ej. Director(a), Analista de OAC, Promotor(a)"
+             list="dl-cargos"
+             placeholder="Seleccione o escriba el cargo de la estructura organizativa"
              value="{{ old('cargo', $fila->cargo ?? '') }}">
+      <datalist id="dl-cargos">
+        @foreach (\App\Support\DacEstados::CARGOS_COMPETENTES as $cargoComp)
+          <option value="{{ $cargoComp }}">
+        @endforeach
+      </datalist>
       @error('cargo') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
 
     <div class="col-md-6">
-      <label class="form-label small fw-semibold" for="figura">Figura (Manual DAC) <span class="text-danger">*</span></label>
+      <label class="form-label small fw-semibold" for="figura">Figura (Manual DAC / Procedimental) <span class="text-danger">*</span></label>
       <input type="text"
              id="figura"
              name="figura"
@@ -66,14 +68,12 @@
              maxlength="150"
              required
              list="dl-figuras"
-             placeholder="Ej. Funcionario(a) / Responsable de Mecanismo"
+             placeholder="Ej. Director(a), Auditor(a), Promotor(a)"
              value="{{ old('figura', $fila->figura ?? '') }}">
       <datalist id="dl-figuras">
-        <option value="Director(a) de la Dirección de Atención al Ciudadano (DAC)">
-        <option value="Funcionario(a) / Responsable de Mecanismo">
-        <option value="Promotor(a) Adscrito a la DAC">
-        <option value="Contralor(a) Municipal">
-        <option value="Analista de OAC">
+        @foreach (\App\Support\DacEstados::FIGURAS_COMPETENTES as $figuraComp)
+          <option value="{{ $figuraComp }}">
+        @endforeach
       </datalist>
       @error('figura') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>

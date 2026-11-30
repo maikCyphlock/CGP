@@ -89,6 +89,56 @@ final class DacEstados
         'Otra causal motivada',
     ];
 
+    /**
+     * Cargos de la estructura organizativa de la Contraloría Municipal de Páez
+     * que tienen competencia técnica, directiva y sustantiva en el proyecto (OAC y control fiscal).
+     */
+    public const CARGOS_COMPETENTES = [
+        'Contralor del Municipio Páez',
+        'Director(a) de Auditoría Interna',
+        'Director(a) de Control Posterior',
+        'Jefe de Actuaciones',
+        'Auditor(a) de Control Posterior',
+        'Director(a) de Potestad Investigativa',
+        'Abogado(a) Adscrito(a)',
+        'Director(a) de Determinación de Responsabilidades',
+        'Director(a) de Atención al Ciudadano',
+        'Promotor(a) de Atención al Ciudadano',
+        'Analista de Atención al Ciudadano',
+        'Director(a) de Servicios Jurídicos',
+    ];
+
+    /**
+     * Áreas y direcciones competentes en materia de denuncias, valoración y control.
+     */
+    public const AREAS_COMPETENTES = [
+        'Despacho del Contralor(a) Municipal',
+        'Dirección de Atención al Ciudadano (DAC)',
+        'Unidad de Auditoría Interna (UAI)',
+        'Dirección de Control Posterior',
+        'Dirección de Potestad Investigativa',
+        'Dirección de Determinación de Responsabilidades',
+        'Dirección de Servicios Jurídicos',
+    ];
+
+    /**
+     * Figuras del procedimiento según manual de la DAC y organigrama.
+     */
+    public const FIGURAS_COMPETENTES = [
+        'Contralor(a) Municipal',
+        'Director(a) de la Dirección de Atención al Ciudadano (DAC)',
+        'Director(a) de Auditoría Interna',
+        'Director(a) de Control Posterior',
+        'Jefe de Actuaciones',
+        'Auditor(a) de Control Posterior',
+        'Director(a) de Potestad Investigativa',
+        'Abogado(a) Adscrito(a)',
+        'Director(a) de Determinación de Responsabilidades',
+        'Promotor(a) de Atención al Ciudadano',
+        'Analista de Atención al Ciudadano',
+        'Director(a) de Servicios Jurídicos',
+    ];
+
     public static function nombre(string $codigo, ?string $fallback = null): string
     {
         return self::ETIQUETAS[$codigo] ?? ($fallback ?? $codigo);

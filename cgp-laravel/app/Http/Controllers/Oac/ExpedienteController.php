@@ -111,6 +111,49 @@ class ExpedienteController extends Controller
             // No crítico si ya existe o falla por permisos
         }
 
+        // Asegurar que el personal competente del organigrama esté registrado y limpiar duplicados/redundancias
+        try {
+            // Desactivar registros obsoletos o redundantes de migraciones anteriores
+            Funcionario::where('nombre_completo', 'ilike', '%por designar%')
+                ->orWhere('nombre_completo', 'ilike', '%responsable de%')
+                ->orWhere('nombre_completo', 'Contralor(a) Municipal del Municipio Páez')
+                ->orWhere('area_direccion', 'ilike', '%AAD%')
+                ->orWhere('area_direccion', 'ilike', '%AIP%')
+                ->orWhere('area_direccion', 'ilike', '%/ Potestad%')
+                ->orWhere('cargo', 'ilike', '%/ Auditor%')
+                ->orWhere('cargo', 'ilike', '%/ Abogado%')
+                ->orWhere('cargo', 'Contralor(a) Municipal')
+                ->orWhere('cargo', 'Director analista')
+                ->orWhere('cargo', 'Promotor(a) de Participación Ciudadana')
+                ->orWhere('cargo', 'Analista de Atención al Ciudadano')
+                ->update(['activo' => false]);
+
+            $organigramaInicial = [
+                ['area_direccion' => 'Despacho del Contralor(a) Municipal', 'cargo' => 'Contralor del Municipio Páez', 'figura' => 'Contralor(a) Municipal', 'nombre_completo' => 'Leonel Lucena'],
+                ['area_direccion' => 'Unidad de Auditoría Interna (UAI)', 'cargo' => 'Director(a) de Auditoría Interna', 'figura' => 'Director(a) de Auditoría Interna', 'nombre_completo' => 'Merys Tovar'],
+                ['area_direccion' => 'Dirección de Servicios Jurídicos', 'cargo' => 'Director(a) de Servicios Jurídicos', 'figura' => 'Director(a) de Servicios Jurídicos', 'nombre_completo' => 'Esther Jiménez'],
+                ['area_direccion' => 'Dirección de Atención al Ciudadano (DAC)', 'cargo' => 'Director(a) de Atención al Ciudadano', 'figura' => 'Director(a) de la Dirección de Atención al Ciudadano (DAC)', 'nombre_completo' => 'Juan Romero'],
+                ['area_direccion' => 'Dirección de Atención al Ciudadano (DAC)', 'cargo' => 'Promotor(a) de Atención al Ciudadano', 'figura' => 'Promotor(a) de Atención al Ciudadano', 'nombre_completo' => 'Maribel Chirinos'],
+                ['area_direccion' => 'Dirección de Atención al Ciudadano (DAC)', 'cargo' => 'Promotor(a) de Atención al Ciudadano', 'figura' => 'Promotor(a) de Atención al Ciudadano', 'nombre_completo' => 'Juan Aranguren'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Director(a) de Control Posterior', 'figura' => 'Director(a) de Control Posterior', 'nombre_completo' => 'Yanni Leal'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Jefe de Actuaciones', 'figura' => 'Jefe de Actuaciones', 'nombre_completo' => 'Lusbely Verde'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Auditor(a) de Control Posterior', 'figura' => 'Auditor(a) de Control Posterior', 'nombre_completo' => 'Diana Gutiérrez'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Auditor(a) de Control Posterior', 'figura' => 'Auditor(a) de Control Posterior', 'nombre_completo' => 'Dierésis Aldana'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Auditor(a) de Control Posterior', 'figura' => 'Auditor(a) de Control Posterior', 'nombre_completo' => 'José Ramirez'],
+                ['area_direccion' => 'Dirección de Control Posterior', 'cargo' => 'Auditor(a) de Control Posterior', 'figura' => 'Auditor(a) de Control Posterior', 'nombre_completo' => 'Darlin Alvarado'],
+                ['area_direccion' => 'Dirección de Potestad Investigativa', 'cargo' => 'Director(a) de Potestad Investigativa', 'figura' => 'Director(a) de Potestad Investigativa', 'nombre_completo' => 'Juan Tejea'],
+                ['area_direccion' => 'Dirección de Determinación de Responsabilidades', 'cargo' => 'Director(a) de Determinación de Responsabilidades', 'figura' => 'Director(a) de Determinación de Responsabilidades', 'nombre_completo' => 'Gustavo Montes'],
+            ];
+            foreach ($organigramaInicial as $funcData) {
+                Funcionario::updateOrCreate(
+                    ['nombre_completo' => $funcData['nombre_completo']],
+                    $funcData + ['activo' => true]
+                );
+            }
+        } catch (\Throwable $th) {
+            // No crítico si la tabla no existe o error temporal
+        }
+
         // Catálogos y directorio de funcionarios para Valoración y Asignación
         $oficinas = DB::table('referral_unit')->where('active', true)->orderBy('name')->get();
         $cargos = DB::table('job_position')->where('active', true)->orderBy('title')->get();
@@ -162,6 +205,24 @@ class ExpedienteController extends Controller
         $subsanacionVigente = ($actual->code === 'SUBSANATION' && $deadlineSubsanacion && now()->lte($deadlineSubsanacion));
         $subsanacionVencida = ($actual->code === 'SUBSANATION' && $deadlineSubsanacion && now()->gt($deadlineSubsanacion));
 
+        // Códigos institucionales correlativos automáticos para documentos y oficios DAC
+        $anioActual = now()->year;
+        $totalRemisiones = DB::table('case_remisiones')->count();
+        $numRemisionAuto = str_pad($totalRemisiones + 1, 3, '0', STR_PAD_LEFT);
+        $codigoOficioRemision = "CMP-DAC-OF-{$numRemisionAuto}-{$anioActual}";
+
+        $totalCierres = DB::table('case_file')->whereNotNull('closure_auto_number')->count();
+        $numCierreAuto = str_pad($totalCierres + 1, 3, '0', STR_PAD_LEFT);
+        $codigoAutoCierre = "CMP-DAC-AC-{$numCierreAuto}-{$anioActual}";
+
+        $totalNotif = DB::table('case_citizen_response')->count();
+        $numNotifAuto = str_pad($totalNotif + 1, 3, '0', STR_PAD_LEFT);
+        $codigoNotificacion = "CMP-DAC-NOT-{$numNotifAuto}-{$anioActual}";
+
+        $casoNumRaw = preg_replace('/[^0-9]/', '', $expediente->case_number ?? '') ?: '01';
+        $casoCorrelativo = ltrim(substr($casoNumRaw, -4), '0') ?: '01';
+        $codigoExpedienteFisico = "CMP-DAC-D-{$casoCorrelativo}-" . date('y');
+
         return view('oac.expediente', [
             'e' => $expediente,
             'c' => $expediente->citizen,
@@ -194,6 +255,16 @@ class ExpedienteController extends Controller
             'oficinas' => $oficinas,
             'cargos' => $cargos,
             'funcionarios' => $funcionarios,
+            'areasFuncionarios' => $funcionarios->pluck('area_direccion')->unique()->values(),
+            'cargosFuncionarios' => $funcionarios->pluck('cargo')->unique()->values(),
+            'figurasFuncionarios' => $funcionarios->pluck('figura')->unique()->values(),
+            'directorioFuncionariosJson' => $funcionarios->map(fn ($f) => [
+                'id' => (string) $f->id,
+                'nombre' => $f->nombre_completo,
+                'area' => $f->area_direccion,
+                'cargo' => $f->cargo,
+                'figura' => $f->figura,
+            ])->values()->all(),
             'asignacionOficina' => $asignacionOficina,
             'asignacionCargo' => $asignacionCargo,
             'asignacionFigura' => $asignacionFigura,
@@ -209,6 +280,12 @@ class ExpedienteController extends Controller
             'diasHabilesSubsanacion' => $diasHabilesSubsanacion,
             'subsanacionVigente' => $subsanacionVigente,
             'subsanacionVencida' => $subsanacionVencida,
+            'codigoOficioRemision' => $codigoOficioRemision,
+            'codigoAutoCierre' => $codigoAutoCierre,
+            'codigoNotificacion' => $codigoNotificacion,
+            'codigoExpedienteFisico' => $codigoExpedienteFisico,
+            'totalRemisiones' => $totalRemisiones,
+            'anioActual' => $anioActual,
         ]);
     }
 
@@ -253,7 +330,7 @@ class ExpedienteController extends Controller
             $actual = $estatus->firstWhere('id', $e->status_id);
 
             if ($actual->code !== $d['desde']) {
-                return ['error' => "Otro usuario actualizó este expediente mientras usted lo revisaba (ahora está «{$actual->name}»). Revise los cambios e intente de nuevo."];
+                return ['error' => "Otro usuario actualizó este expediente mientras usted lo revisaba (ahora está en {$actual->name}). Revise los cambios e intente de nuevo."];
             }
 
             $destino = $d['estatus'] ?? null;
@@ -264,7 +341,7 @@ class ExpedienteController extends Controller
             }
 
             if (! in_array($destino, self::TRANSICIONES[$actual->code] ?? [], true)) {
-                return ['error' => "Un expediente «{$actual->name}» no puede pasar a ese estatus."];
+                return ['error' => "Un expediente en {$actual->name} no puede pasar a ese estatus."];
             }
 
             // Regla de negocio: Lapso de anticipación para confirmar/rectificar datos (solo al formalizar desde RECEIVED)
@@ -275,7 +352,7 @@ class ExpedienteController extends Controller
 
             $nuevo = $estatus->firstWhere('code', $destino);
             if (! $nuevo) {
-                return ['error' => "El estatus destino «{$destino}» no se encuentra disponible en el catálogo del sistema."];
+                return ['error' => "El estatus destino {$destino} no se encuentra disponible en el catálogo del sistema."];
             }
 
             $cambios = ['status_id' => $nuevo->id];
@@ -360,7 +437,7 @@ class ExpedienteController extends Controller
                 'causal' => $destino === 'INVALIDATED' ? ($d['closure_reason'] ?? null) : null,
             ]);
 
-            return ['ok' => "Expediente actualizado a «{$nuevo->name}»."];
+            return ['ok' => "Expediente actualizado a {$nuevo->name}."];
         });
 
         return isset($mensaje['error'])
@@ -402,6 +479,39 @@ class ExpedienteController extends Controller
         return redirect()->route('oac.expedientes.show', $expediente)
             ->with('seccion_activa', 'seccion-expediente')
             ->with('ok', 'Control de recaudos físicos actualizado.');
+    }
+
+    /**
+     * Registra la comparecencia presencial del ciudadano para verificar/validar datos
+     * y entregar recaudos, concluyendo el lapso de anticipación y subsanación activo.
+     */
+    public function validarComparecencia(Request $request, CaseFile $expediente)
+    {
+        $user = $request->user();
+
+        DB::transaction(function () use ($expediente, $user) {
+            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
+
+            $cambios = [
+                'data_confirmed_at' => now(),
+                'physical_docs_submitted' => true,
+                'physical_docs_date' => now()->toDateString(),
+            ];
+
+            if (! empty($e->subsanation_deadline) && empty($e->subsanation_completed_at)) {
+                $cambios['subsanation_completed_at'] = now();
+            }
+
+            $e->update($cambios);
+
+            $this->registrar($e, $user, 'DOCUMENT_CHECK', [
+                'nota' => 'Comparecencia presencial del ciudadano: Se presentó en sede OAC, verificó la conformidad de sus datos y consignó los recaudos requeridos.',
+                'fecha_confirmacion' => now()->toDateTimeString(),
+            ]);
+        });
+
+        return redirect()->route('oac.expedientes.show', $expediente)
+            ->with('ok', 'Se registró satisfactoriamente la comparecencia del ciudadano. Se verificaron sus datos y entrega de recaudos.');
     }
 
     /** Tipifica la irregularidad y guarda las notas del analista (módulo CLASSIFY). */

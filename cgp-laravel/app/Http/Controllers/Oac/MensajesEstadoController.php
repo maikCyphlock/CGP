@@ -60,6 +60,6 @@ class MensajesEstadoController extends Controller
 
         return redirect()
             ->route('oac.mensajes_estado.index')
-            ->with('ok', "Mensaje para el estado «{$estado->name}» actualizado.");
+            ->with('ok', "Mensaje para el estado {$estado->name} actualizado.");
     }
 }
