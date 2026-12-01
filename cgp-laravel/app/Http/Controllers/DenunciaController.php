@@ -3,54 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\CaseFile;
-use App\Models\Citizen;
+use App\Models\Profesion;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class DenunciaController extends Controller
 {
-    // Código SITUR (Ministerio de las Comunas): comuna, circuito comunal o formato legado. Igual que RE_SITUR en wizard.js.
-    const RE_SITUR = '/^(?:C-(?:MIX|RUR|URB)-(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-\d{4}|CEC-[A-Z]{2,3}-\d{3,4}|(?:0[1-9]|1\d|2[0-5])-(?:0[1-9]|[1-9]\d)-\d{4})$/';
-
-    // Valores del formulario → códigos de catálogo en la base de datos.
-    const TIPOS_TRAMITE = [
-        'denuncia' => 'COMPLAINT',
-        'queja' => 'GRIEVANCE',
-        'reclamo' => 'CLAIM',
-        'peticion' => 'PETITION',
-        'sugerencia' => 'SUGGESTION',
-    ];
-
-    const TIPOS_DOC = ['V' => 'V', 'E' => 'E', 'P' => 'PASSPORT'];
-
-    const TIPOS_SENALADO = [
-        'persona_natural' => 'NATURAL_PERSON',
-        'persona_juridica' => 'LEGAL_ENTITY',
-        'organo_ente' => 'GOV_AGENCY',
-        'comuna' => 'COMMUNE',
-        'consejo_comunal' => 'COMMUNAL_COUNCIL',
-        'juez_paz' => 'JUSTICE_OF_PEACE',
-        'otro' => 'OTHER',
-    ];
-
-    const EVIDENCIAS = [
-        'ci_testigo' => 'WITNESS_ID',
-        'ci_denunciante' => 'CLAIMANT_ID',
-        'carta_exposicion' => 'COVER_LETTER',
-        'fotografias' => 'PHOTOS',
-        'video' => 'VIDEO',
-        'grabacion_voz' => 'AUDIO',
-        'testimonio_escrito' => 'WRITTEN_TESTIMONY',
-        'otros_docs' => 'OTHER',
-    ];
-
     public function create()
     {
-        return view('denuncias');
+        return view('denuncias', [
+            'profesiones' => Profesion::nombresParaSelect(),
+            'profesionNinguna' => Profesion::NINGUNA,
+        ]);
     }
 
     public function store(Request $request)
@@ -58,9 +24,9 @@ class DenunciaController extends Controller
         $datos = json_decode($request->input('datos', '{}'), true) ?: [];
 
         $v = Validator::make($datos, [
-            'tipo_tramite' => ['required', Rule::in(array_keys(self::TIPOS_TRAMITE))],
+            'tipo_tramite' => ['required', Rule::in(array_keys(CaseFile::TIPOS_TRAMITE))],
             'es_consulta' => 'boolean',
-            'ciudadano.tipo_doc' => ['required', Rule::in(array_keys(self::TIPOS_DOC))],
+            'ciudadano.tipo_doc' => ['required', Rule::in(array_keys(CaseFile::TIPOS_DOC))],
             'ciudadano.nro_doc' => ['required', 'string', 'regex:/^\d{5,10}$/'],
             'ciudadano.primer_nombre' => 'required|string|max:40',
             'ciudadano.segundo_nombre' => 'nullable|string|max:39',
@@ -82,11 +48,11 @@ class DenunciaController extends Controller
             'ciudadano.municipio' => 'nullable|string|max:80',
             'ciudadano.ciudad' => 'nullable|string|max:80',
             'senalados' => 'required_if:tipo_tramite,denuncia,queja|array',
-            'senalados.*.tipo' => ['required', Rule::in(array_keys(self::TIPOS_SENALADO))],
+            'senalados.*.tipo' => ['required', Rule::in(array_keys(CaseFile::TIPOS_SENALADO))],
             'senalados.*.campos' => 'array',
             'senalados.*.campos.*' => 'nullable|string|max:250',
-            'senalados.*.campos.cm-situr' => ['nullable', 'regex:'.self::RE_SITUR],
-            'senalados.*.campos.cc-situr' => ['nullable', 'regex:'.self::RE_SITUR],
+            'senalados.*.campos.cm-situr' => ['nullable', 'regex:'.CaseFile::RE_SITUR],
+            'senalados.*.campos.cc-situr' => ['nullable', 'regex:'.CaseFile::RE_SITUR],
             'ubicacion_senalado' => 'required_with:senalados.0|nullable|string|min:5|max:250',
             'proyecto.nombre' => 'exclude_unless:es_consulta,true|required|string|min:4|max:200',
             'proyecto.fecha' => [
@@ -98,7 +64,7 @@ class DenunciaController extends Controller
             ],
             'proyecto.monto' => 'exclude_unless:es_consulta,true|required|numeric|gt:0',
             'proyecto.financiador' => 'exclude_unless:es_consulta,true|required|string|min:3|max:200',
-            'proyecto.situr' => ['nullable', 'string', 'regex:'.self::RE_SITUR],
+            'proyecto.situr' => ['nullable', 'string', 'regex:'.CaseFile::RE_SITUR],
             'narracion' => 'required|string|min:50|max:3500',
             'otra_instancia' => ['required', Rule::in(['si', 'no', 'no_se', true, false, 1, 0, '1', '0'])],
             'cual_instancia' => 'required_if:otra_instancia,si,true,1|nullable|string|max:200',
@@ -312,119 +278,7 @@ class DenunciaController extends Controller
         ]);
 
         $d = $v->validate();
-        $c = $d['ciudadano'];
-        $esConsulta = $d['tipo_tramite'] === 'denuncia' && ($d['es_consulta'] ?? false);
-
-        $case = DB::transaction(function () use ($d, $c, $esConsulta, $request) {
-            $docTypeId = $this->catalogId('id_document_type', self::TIPOS_DOC[$c['tipo_doc']]);
-            $claimTypeId = $this->catalogId('claim_type', self::TIPOS_TRAMITE[$d['tipo_tramite']]);
-
-            // Verificación de duplicado reciente (Anti-doble clic / Spam / Idempotencia)
-            $existingCitizen = Citizen::where('id_doc_type_id', $docTypeId)
-                ->where('id_doc_number', $c['nro_doc'])
-                ->lockForUpdate()
-                ->first();
-
-            if ($existingCitizen) {
-                $duplicado = CaseFile::where('citizen_id', $existingCitizen->id)
-                    ->where('claim_type_id', $claimTypeId)
-                    ->where('created_at', '>=', now()->subMinutes(5))
-                    ->whereRaw('TRIM(narrative) = ?', [trim($d['narracion'])])
-                    ->first();
-
-                if ($duplicado) {
-                    abort(response()->json([
-                        'message' => 'Ya existe un trámite idéntico registrado recientemente con el expediente N° ' . $duplicado->case_number . '. Si se trató de un error de envío involuntario, no se preocupe: su solicitud original ya fue recibida exitosamente.',
-                    ], 422));
-                }
-            }
-
-            // Si el ciudadano ya existe (misma cédula) se actualizan sus datos.
-            $citizen = ($existingCitizen ?? new Citizen([
-                'id_doc_type_id' => $docTypeId,
-                'id_doc_number' => $c['nro_doc'],
-            ]))->fill([
-                'first_name' => trim($c['primer_nombre'].' '.($c['segundo_nombre'] ?? '')),
-                'last_name' => trim($c['primer_apellido'].' '.($c['segundo_apellido'] ?? '')),
-                'sex' => $c['sexo'],
-                'birth_date' => $c['fecha_nac'] ?? null,
-                'email' => $c['correo'],
-                'mobile_phone' => ($c['telf_cel'] ?? null) ?: null,
-                'address' => $c['direccion'],
-                'parish' => $c['parroquia'] ?? null,
-                'municipality' => ($c['municipio'] ?? null) ?: 'Páez',
-                'city' => $c['ciudad'] ?? null,
-                'contact_data' => array_filter([
-                    'home_phone' => $c['telf_hab'] ?? null,
-                    'work_phone' => $c['telf_trab'] ?? null,
-                    'birth_place' => $c['lugar_nac'] ?? null,
-                    'marital_status' => $c['estado_civil'] ?? null,
-                    'education_level' => $c['nivel_educativo'] ?? null,
-                    'profession' => $c['profesion'] ?? null,
-                    'occupation' => $c['ocupacion'] ?? null,
-                ]),
-            ]);
-            $citizen->id ??= (string) Str::uuid();
-            $citizen->save();
-
-            $otraInstVal = $d['otra_instancia'] ?? 'no';
-            $isOtraInstanciaSi = ($otraInstVal === 'si' || $otraInstVal === true || $otraInstVal === 1 || $otraInstVal === '1');
-            $isOtraInstanciaNoSe = ($otraInstVal === 'no_se');
-
-            $case = CaseFile::create([
-                'id' => (string) Str::uuid(),
-                'claim_type_id' => $this->catalogId('claim_type', self::TIPOS_TRAMITE[$d['tipo_tramite']]),
-                'status_id' => $this->catalogId('case_status', 'RECEIVED'),
-                'citizen_id' => $citizen->id,
-                'narrative' => $d['narracion'],
-                'incident_location' => $d['ubicacion_senalado'] ?? null,
-                'other_instance' => $isOtraInstanciaSi,
-                'other_instance_name' => $isOtraInstanciaSi ? ($d['cual_instancia'] ?? null) : ($isOtraInstanciaNoSe ? 'No sé' : null),
-                'is_popular_consultation' => $esConsulta,
-                'sworn_declaration' => true,
-                'declaration_date' => now(),
-            ]);
-
-            foreach ($d['senalados'] ?? [] as $s) {
-                $case->respondents()->create([
-                    'respondent_type_id' => $this->catalogId('respondent_type', self::TIPOS_SENALADO[$s['tipo']]),
-                    'location' => $d['ubicacion_senalado'],
-                    'attributes' => $s['campos'] ?? [],
-                ]);
-            }
-
-            if ($esConsulta) {
-                DB::table('popular_consultation')->insert([
-                    'case_file_id' => $case->id,
-                    'project_name' => $d['proyecto']['nombre'],
-                    'approval_date' => $d['proyecto']['fecha'],
-                    'project_amount' => $d['proyecto']['monto'],
-                    'funding_entity' => $d['proyecto']['financiador'],
-                    'situr_code' => $d['proyecto']['situr'] ?? null,
-                ]);
-            }
-
-            foreach ($request->file('evidencias', []) as $tipo => $archivos) {
-                if (! isset(self::EVIDENCIAS[$tipo])) {
-                    continue;
-                }
-                DB::table('case_physical_doc')->insert([
-                    'case_file_id' => $case->id,
-                    'physical_doc_type_id' => $this->catalogId('physical_doc_type', self::EVIDENCIAS[$tipo]),
-                ]);
-                foreach ($archivos as $archivo) {
-                    DB::table('evidence_file')->insert([
-                        'case_file_id' => $case->id,
-                        'original_name' => $archivo->getClientOriginalName(),
-                        'mime_type' => $archivo->getMimeType(),
-                        'size_bytes' => $archivo->getSize(),
-                        'storage_url' => $archivo->store("evidencias/{$case->id}"),
-                    ]);
-                }
-            }
-
-            return $case->refresh(); // trae case_number y tracking_code generados por la BD
-        });
+        $case = CaseFile::registrarDenunciaPublica($d, $request->file('evidencias', []));
 
         return response()->json([
             'case_number' => $case->case_number,
@@ -436,108 +290,21 @@ class DenunciaController extends Controller
     /** Consulta pública del estatus y observaciones del trámite: tipo, fecha, estatus y observaciones (sin datos sensibles del ciudadano). */
     public function estado(Request $request)
     {
-        $codigo = strtoupper(trim((string) $request->query('codigo')));
+        $estado = CaseFile::consultarEstadoPublico((string) $request->query('codigo'));
+        abort_unless($estado, 404, 'No existe un trámite con ese código.');
 
-        $case = DB::table('case_file as c')
-            ->join('claim_type as t', 't.id', '=', 'c.claim_type_id')
-            ->join('case_status as s', 's.id', '=', 'c.status_id')
-            ->where(fn ($q) => $q->where('c.case_number', $codigo)->orWhere('c.tracking_code', strtolower($codigo)))
-            ->whereNull('c.deleted_at')
-            ->first([
-                'c.id',
-                'c.case_number',
-                't.name as tipo',
-                't.code as tipo_codigo',
-                'c.created_at',
-                's.name as estatus',
-                's.code as estatus_codigo',
-                's.is_terminal',
-                'c.analyst_notes',
-            ]);
-
-        abort_unless($case, 404, 'No existe un trámite con ese código.');
-
-        $acciones = DB::table('case_action')
-            ->where('case_file_id', $case->id)
-            ->orderByDesc('performed_at')
-            ->orderByDesc('id')
-            ->get(['action_type', 'payload', 'performed_at']);
-
-        $observaciones = [];
-        foreach ($acciones as $a) {
-            $payload = is_array($a->payload) ? $a->payload : json_decode((string) $a->payload, true);
-            $texto = trim((string) ($payload['nota'] ?? ''));
-            if ($texto !== '') {
-                $observaciones[] = [
-                    'fecha' => date('d/m/Y', strtotime($a->performed_at)),
-                    'texto' => $texto,
-                ];
-            }
-        }
-
-        if (empty($observaciones) && ! empty($case->analyst_notes)) {
-            $observaciones[] = [
-                'fecha' => date('d/m/Y', strtotime($case->created_at)),
-                'texto' => trim($case->analyst_notes),
-            ];
-        }
-
-        $ultimaObservacion = $observaciones[0]['texto'] ?? null;
-
-        return response()->json([
-            'case_number' => $case->case_number,
-            'tipo' => $case->tipo,
-            'tipo_codigo' => $case->tipo_codigo,
-            'fecha' => date('d/m/Y', strtotime($case->created_at)),
-            'estatus' => $case->estatus,
-            'estatus_codigo' => $case->estatus_codigo,
-            'cerrado' => (bool) $case->is_terminal,
-            'observacion' => $ultimaObservacion,
-            'observaciones' => $observaciones,
-        ]);
+        return response()->json($estado);
     }
 
     public function planilla(string $trackingCode)
     {
-        $case = CaseFile::with(['citizen', 'claimType', 'respondents.respondentType'])
-            ->where('tracking_code', $trackingCode)
-            ->firstOrFail();
+        $datos = CaseFile::datosPlanillaPorTracking($trackingCode);
+        $case = $datos['case'];
 
-        $pdf = Pdf::loadView('pdf.planilla', [
-            'case' => $case,
-            'c' => $case->citizen,
-            'docTipo' => DB::table('id_document_type')->where('id', $case->citizen->id_doc_type_id)->value('code'),
-            'consulta' => DB::table('popular_consultation')->where('case_file_id', $case->id)->first(),
-            'evidencias' => DB::table('case_physical_doc')
-                ->join('physical_doc_type', 'physical_doc_type.id', '=', 'case_physical_doc.physical_doc_type_id')
-                ->where('case_file_id', $case->id)
-                ->pluck('physical_doc_type.code')
-                ->all(),
-            'senalados' => $case->respondents->map(fn ($r) => $this->filaSenalado($r->attributes ?? []))->all(),
-            'tiposSenalado' => $case->respondents->pluck('respondentType.code')->all(),
-        ])->setPaper('letter')->setOption('dpi', 120); // escala 96→120: el diseño (≈32cm) cabe en una hoja carta
+        $pdf = Pdf::loadView('pdf.planilla', $datos)
+            ->setPaper('letter')
+            ->setOption('dpi', 120); // escala 96→120: el diseño (≈32cm) cabe en una hoja carta
 
         return $pdf->stream("planilla-{$case->case_number}.pdf");
-    }
-
-    /** Reparte los campos libres del señalado en las columnas 23–27 de la planilla. */
-    private function filaSenalado(array $a): array
-    {
-        $doc = fn ($tipo, $nro) => isset($a[$nro]) ? trim(($a[$tipo] ?? '').'-'.$a[$nro], '-') : null;
-
-        return [
-            'cedula' => $doc('pn-tipo-doc', 'pn-nro-doc') ?? $doc('jp-tipo-doc', 'jp-nro-doc') ?? $a['ot-documento'] ?? '',
-            'nombre' => $a['pn-nombres'] ?? $a['jp-nombres'] ?? $a['pj-razon'] ?? $a['oe-nombre'] ?? $a['ot-nombre'] ?? '',
-            'comuna' => $a['cm-nombre'] ?? $a['cc-nombre'] ?? '',
-            'situr' => $a['cm-situr'] ?? $a['cc-situr'] ?? '',
-            'rif' => $a['pj-rif'] ?? $a['oe-rif'] ?? $a['cc-rif'] ?? '',
-            'otro' => $a['ot-tipo'] ?? null,
-        ];
-    }
-
-    private function catalogId(string $table, string $code): int
-    {
-        return DB::table($table)->where('code', $code)->value('id')
-            ?? abort(500, "Falta el código {$code} en el catálogo {$table}");
     }
 }

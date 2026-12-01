@@ -3,28 +3,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\WebReport;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /** Informes (PDF + imagen de vista previa) de Contraloría Escolar y Gestión Comunitaria. */
 class InformeController extends Controller
 {
-    public const SECCIONES = ['escolar' => 'Contraloría Escolar', 'gestion' => 'Gestión Comunitaria'];
-    public const PERIODOS = ['mensual' => 'Mensual', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'];
-
     public function index()
     {
         return view('admin.informes', [
-            'items' => DB::table('web_report')->orderBy('section')->orderByDesc('year')->orderByDesc('created_at')->get(),
+            'items' => WebReport::listarOrdenados(),
+            'secciones' => WebReport::SECCIONES,
+            'periodos' => WebReport::PERIODOS,
         ]);
     }
 
     public function store(Request $request)
     {
         $d = $request->validate([
-            'section' => 'required|in:'.implode(',', array_keys(self::SECCIONES)),
-            'period' => 'required|in:'.implode(',', array_keys(self::PERIODOS)),
+            'section' => 'required|in:'.implode(',', array_keys(WebReport::SECCIONES)),
+            'period' => 'required|in:'.implode(',', array_keys(WebReport::PERIODOS)),
             'year' => 'required|integer|between:2000,2100',
             'label' => 'required|string|max:60',
             'pdf' => 'required|file|mimes:pdf|max:20480',
@@ -37,21 +35,17 @@ class InformeController extends Controller
             'imagen.mimes' => 'La imagen debe ser JPG, PNG o WebP.',
         ], ['section' => 'sección', 'period' => 'período', 'year' => 'año', 'label' => 'nombre del período']);
 
-        DB::table('web_report')->insert([
-            'section' => $d['section'], 'period' => $d['period'], 'year' => $d['year'], 'label' => $d['label'],
-            'pdf_path' => basename($request->file('pdf')->store('informes')),
-            'image_path' => $request->file('imagen') ? basename($request->file('imagen')->store('informes')) : null,
-            'author_id' => $request->user()->id,
-        ]);
+        $pdfPath = basename($request->file('pdf')->store('informes'));
+        $imagePath = $request->file('imagen') ? basename($request->file('imagen')->store('informes')) : null;
+
+        WebReport::crearInforme($d, $pdfPath, $imagePath, $request->user());
 
         return back()->with('ok', 'Informe publicado.');
     }
 
     public function destroy(int $id)
     {
-        $r = DB::table('web_report')->where('id', $id)->first() ?? abort(404);
-        DB::table('web_report')->where('id', $id)->delete();
-        Storage::delete(array_filter(["informes/$r->pdf_path", $r->image_path ? "informes/$r->image_path" : null]));
+        WebReport::eliminarConArchivos($id);
 
         return back()->with('ok', 'Informe eliminado.');
     }
@@ -59,11 +53,6 @@ class InformeController extends Controller
     /** Filas para la tabla pública de una sección, agrupadas por período. */
     public static function publicos(string $seccion): array
     {
-        $url = fn ($f) => $f ? route('media.informe', $f) : null;
-
-        return DB::table('web_report')->where('section', $seccion)->orderByDesc('year')->orderBy('created_at')->get()
-            ->groupBy('period')
-            ->map(fn ($rows) => $rows->map(fn ($r) => ['year' => $r->year, 'month' => $r->label, 'pdf' => $url($r->pdf_path), 'img' => $url($r->image_path)])->values())
-            ->toArray() + array_fill_keys(array_keys(self::PERIODOS), []);
+        return WebReport::publicosPorSeccion($seccion);
     }
 }

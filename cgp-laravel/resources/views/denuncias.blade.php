@@ -795,8 +795,8 @@
                         </td>
                         <td>
                           <select id="cit-profesion" class="form-select">
-                            @foreach(\App\Models\Profesion::nombresParaSelect() as $profesion)
-                              <option value="{{ $profesion }}" @selected($profesion === \App\Models\Profesion::NINGUNA)>{{ $profesion }}</option>
+                            @foreach($profesiones as $profesion)
+                              <option value="{{ $profesion }}" @selected($profesion === $profesionNinguna)>{{ $profesion }}</option>
                             @endforeach
                           </select>
                           <span class="error-msg" id="cit-profesion-err">Seleccione una profesión.</span>
