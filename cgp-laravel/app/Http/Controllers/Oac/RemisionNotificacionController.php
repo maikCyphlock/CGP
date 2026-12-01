@@ -8,7 +8,6 @@ use App\Models\CaseNotificacion;
 use App\Models\CaseRemision;
 use App\Support\DacEstados;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -65,110 +64,7 @@ class RemisionNotificacionController extends Controller
                 ->withErrors(['deriv_unit' => 'Seleccione la dirección o unidad interna correspondiente.']);
         }
 
-        $user = $request->user();
-
-        DB::transaction(function () use ($d, $expediente, $user) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-
-            $destType = $d['deriv_dest_type'];
-            $unidadInterna = in_array($destType, ['Contraloría del Municipio Páez', 'Unidad de Auditoría Interna'], true)
-                ? ($d['deriv_unit'] ?? null)
-                : null;
-            $enteExterno = $destType === 'Órgano o ente con competencia'
-                ? ($d['deriv_external_entity'] ?? null)
-                : null;
-
-            $refUnitId = $unidadInterna
-                ? DB::table('referral_unit')->where('name', $unidadInterna)->value('id')
-                : null;
-
-            $ciudadanoNotificado = ! empty($d['deriv_citizen_notified']);
-            $fechaNotifPrevia = $ciudadanoNotificado
-                ? ($d['deriv_citizen_notified_at'] ?? now()->toDateString())
-                : null;
-
-            CaseRemision::create([
-                'case_file_id' => $e->id,
-                'user_id' => $user->id,
-                'ambito_competencia' => $d['deriv_scope'],
-                'ente_destino' => $destType,
-                'unidad_interna' => $unidadInterna,
-                'ente_externo' => $enteExterno,
-                'referral_unit_id' => $refUnitId,
-                'numero_oficio' => $d['deriv_office_number'] ?? null,
-                'fecha_remision' => $d['deriv_office_date'] ?? null,
-                'oficio_url' => $d['deriv_letter_url'] ?? null,
-                'fundamento_juridico' => $d['deriv_fundamento'] ?? null,
-                'recaudos' => $d['deriv_recaudos'] ?? [],
-                'ciudadano_notificado' => $ciudadanoNotificado,
-                'fecha_notificacion_previa' => $fechaNotifPrevia,
-                'referencia_notificacion' => $ciudadanoNotificado ? ($d['deriv_citizen_notified_ref'] ?? null) : null,
-                'observacion' => $d['nota'],
-            ]);
-
-            $cambios = [
-                'deriv_scope' => $d['deriv_scope'],
-                'deriv_dest_type' => $destType,
-                'deriv_unit' => $unidadInterna,
-                'deriv_external_entity' => $enteExterno,
-                'deriv_office_number' => $d['deriv_office_number'] ?? null,
-                'deriv_office_date' => $d['deriv_office_date'] ?? null,
-                'deriv_letter_url' => $d['deriv_letter_url'] ?? null,
-                'deriv_fundamento' => $d['deriv_fundamento'] ?? null,
-                'deriv_recaudos' => $d['deriv_recaudos'] ?? [],
-                'deriv_citizen_notified' => $ciudadanoNotificado,
-                'deriv_citizen_notified_at' => $fechaNotifPrevia,
-                'deriv_citizen_notified_ref' => $ciudadanoNotificado ? ($d['deriv_citizen_notified_ref'] ?? null) : null,
-                'referred_at' => now(),
-                'referred_by' => $user->id,
-            ];
-
-            if ($refUnitId) {
-                $cambios['referral_unit_id'] = $refUnitId;
-                $cambios['assigned_unit_id'] = $refUnitId;
-            }
-            if (! empty($d['deriv_letter_url'])) {
-                $cambios['referral_letter_url'] = $d['deriv_letter_url'];
-            }
-
-            $statusReferred = DB::table('case_status')->where('code', 'REFERRED')->first();
-            $currentStatus = DB::table('case_status')->where('id', $e->status_id)->first();
-            $cambioEstado = $statusReferred && $currentStatus && ! $currentStatus->is_terminal && $currentStatus->id !== $statusReferred->id;
-            if ($cambioEstado) {
-                $cambios['status_id'] = $statusReferred->id;
-            }
-
-            $e->update($cambios);
-
-            if ($cambioEstado) {
-                $logId = DB::table('case_status_log')
-                    ->where('case_file_id', $e->id)
-                    ->where('new_status', $statusReferred->id)
-                    ->max('id');
-                if ($logId) {
-                    DB::table('case_status_log')->where('id', $logId)->update(['changed_by' => $user->id]);
-                }
-            }
-
-            $destinoTexto = $unidadInterna ?: ($enteExterno ?: $destType);
-
-            DB::table('case_action')->insert([
-                'case_file_id' => $e->id,
-                'user_id' => $user->id,
-                'action_type' => 'DERIVATION',
-                'payload' => json_encode(array_filter([
-                    'accion' => 'DERIVATION',
-                    'tipo_accion' => 'Remisión / derivación formal registrada',
-                    'caso' => $e->case_number,
-                    'ambito' => $d['deriv_scope'],
-                    'tipo_destino' => $destType,
-                    'unidad' => $destinoTexto,
-                    'nro_oficio' => $d['deriv_office_number'] ?? null,
-                    'oficio' => $d['deriv_letter_url'] ?? null,
-                    'nota' => $d['nota'],
-                ], fn ($v) => $v !== null)),
-            ]);
-        });
+        CaseRemision::registrarParaExpediente($expediente, $d, $request->user());
 
         return redirect()
             ->route('oac.expedientes.show', $expediente)
@@ -205,44 +101,7 @@ class RemisionNotificacionController extends Controller
             'issued_by_cargo.required' => 'Indique el cargo del firmante.',
         ]);
 
-        $user = $request->user();
-
-        DB::transaction(function () use ($d, $expediente, $user) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-
-            CaseNotificacion::create([
-                'case_file_id' => $e->id,
-                'user_id' => $user->id,
-                'remision_id' => $d['remision_id'] ?? null,
-                'response_type' => $d['response_type'],
-                'response_date' => $d['response_date'],
-                'is_competencia' => $d['is_competencia'] ?? null,
-                'referred_entity' => $d['referred_entity'] ?? null,
-                'legal_basis' => $d['legal_basis'] ?? null,
-                'office_circular' => $d['office_circular'] ?? null,
-                'subsanation_days' => $d['subsanation_days'] ?? null,
-                'viabilidad_result' => $d['viabilidad_result'] ?? null,
-                'informed_max_authority' => ! empty($d['informed_max_authority']),
-                'response_text' => $d['response_text'],
-                'issued_by_name' => $d['issued_by_name'],
-                'issued_by_cargo' => $d['issued_by_cargo'],
-            ]);
-
-            DB::table('case_action')->insert([
-                'case_file_id' => $e->id,
-                'user_id' => $user->id,
-                'action_type' => 'CITIZEN_RESPONSE',
-                'payload' => json_encode(array_filter([
-                    'accion' => 'CITIZEN_RESPONSE',
-                    'tipo_accion' => 'Notificación formal al ciudadano emitida',
-                    'caso' => $e->case_number,
-                    'tipo_respuesta' => $d['response_type'],
-                    'ente_remitido' => $d['referred_entity'] ?? null,
-                    'firmante' => $d['issued_by_name'].' — '.$d['issued_by_cargo'],
-                    'nota' => $d['response_text'],
-                ], fn ($v) => $v !== null)),
-            ]);
-        });
+        CaseNotificacion::registrarParaExpediente($expediente, $d, $request->user());
 
         return redirect()
             ->route('oac.expedientes.show', $expediente)

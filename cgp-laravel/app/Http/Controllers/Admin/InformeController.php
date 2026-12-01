@@ -17,6 +17,8 @@ class InformeController extends Controller
     {
         return view('admin.informes', [
             'items' => DB::table('web_report')->orderBy('section')->orderByDesc('year')->orderByDesc('created_at')->get(),
+            'S' => self::SECCIONES,
+            'P' => self::PERIODOS,
         ]);
     }
 

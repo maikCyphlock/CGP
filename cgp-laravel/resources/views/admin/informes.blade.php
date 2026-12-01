@@ -2,9 +2,6 @@
 
 @section('titulo', 'Informes')
 
-@php($S = \App\Http\Controllers\Admin\InformeController::SECCIONES)
-@php($P = \App\Http\Controllers\Admin\InformeController::PERIODOS)
-
 @section('contenido')
 <p class="text-muted">Informes que se publican en las páginas de Contraloría Escolar y Gestión Comunitaria.</p>
 

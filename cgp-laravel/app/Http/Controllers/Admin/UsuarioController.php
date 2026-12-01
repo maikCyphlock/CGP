@@ -67,16 +67,12 @@ class UsuarioController extends Controller
 
         return view('admin.usuario', [
             'u' => $u,
-            'cargo' => DB::table('job_position')->where('id', $u->job_position_id)->value('title'),
+            'cargo' => $u->cargo(),
             'esYo' => $u->id === $request->user()->id,
             'modulos' => DB::table('app_module')->orderBy('id')->get(),
-            'permisos' => DB::table('staff_privilege')->where('user_id', $u->id)->get()->keyBy('module_id'),
-            'cambios' => DB::table('access_audit_log as a')
-                ->join('app_module as m', 'm.id', '=', 'a.module_id')
-                ->join('staff_user as s', 's.id', '=', 'a.admin_id')
-                ->where('a.affected_user_id', $u->id)
-                ->orderByDesc('a.logged_at')->orderByDesc('a.id')->limit(15)
-                ->get(['a.action', 'a.logged_at', 'a.after_state', 'm.name as modulo', DB::raw("s.first_name || ' ' || s.last_name as admin")]),
+            'gruposModulos' => StaffUser::MODULOS,
+            'permisos' => $u->permisosPorModulo(),
+            'cambios' => $u->historialCambiosAcceso(),
         ]);
     }
 
@@ -88,7 +84,7 @@ class UsuarioController extends Controller
         if (! $activar && $u->id === $request->user()->id) {
             return back()->withErrors(['active' => 'No puede desactivar su propia cuenta.']);
         }
-        if (! $activar && $this->esUltimoAdministrador($u)) {
+        if (! $activar && $u->esUltimoAdministrador()) {
             return back()->withErrors(['active' => 'No se puede desactivar: es el único usuario que administra los accesos.']);
         }
 
@@ -104,38 +100,7 @@ class UsuarioController extends Controller
             return back()->withErrors(['permisos' => 'No puede cambiar sus propios permisos; pídaselo a otro administrador.']);
         }
 
-        $marcados = $request->input('p', []);
-        DB::transaction(function () use ($u, $marcados, $request) {
-            foreach (DB::table('app_module')->get() as $m) {
-                $m_ = $marcados[$m->id] ?? [];
-                $escribir = ! empty($m_['write']) || ! empty($m_['delete']);
-                // Un permiso mayor implica los menores: borrar ⊂ escribir ⊂ leer.
-                $nuevo = [
-                    'can_read' => $escribir || ! empty($m_['read']),
-                    'can_write' => $escribir,
-                    'can_delete' => ! empty($m_['delete']),
-                ];
-
-                $antes = DB::table('staff_privilege')->where('user_id', $u->id)->where('module_id', $m->id)->first();
-                $antesFlags = $antes ? ['can_read' => $antes->can_read, 'can_write' => $antes->can_write, 'can_delete' => $antes->can_delete] : null;
-                if (($antesFlags ?? ['can_read' => false, 'can_write' => false, 'can_delete' => false]) == $nuevo) {
-                    continue;
-                }
-
-                DB::table('staff_privilege')->updateOrInsert(
-                    ['user_id' => $u->id, 'module_id' => $m->id],
-                    $nuevo + ['granted_by' => $request->user()->id, 'granted_at' => now()],
-                );
-                DB::table('access_audit_log')->insert([
-                    'affected_user_id' => $u->id,
-                    'module_id' => $m->id,
-                    'admin_id' => $request->user()->id,
-                    'action' => ! $antes ? 'GRANT' : (in_array(true, $nuevo, true) ? 'MODIFY' : 'REVOKE'),
-                    'before_state' => $antesFlags ? json_encode($antesFlags) : null,
-                    'after_state' => json_encode($nuevo),
-                ]);
-            }
-        });
+        $u->actualizarPermisos($request->input('p', []), $request->user()->id);
 
         return back()->with('ok', 'Permisos actualizados. Rigen desde la próxima página que abra el usuario.');
     }
@@ -145,17 +110,5 @@ class UsuarioController extends Controller
         abort_unless(\Illuminate\Support\Str::isUuid($id), 404);
 
         return StaffUser::withoutGlobalScopes()->findOrFail($id);
-    }
-
-    /** ¿Es el único usuario activo que puede administrar accesos? Evita dejar el sistema sin administrador. */
-    private function esUltimoAdministrador(StaffUser $u): bool
-    {
-        $admins = DB::table('staff_privilege as p')
-            ->join('app_module as m', 'm.id', '=', 'p.module_id')
-            ->join('staff_user as s', 's.id', '=', 'p.user_id')
-            ->where('m.code', 'ACCESS')->where('p.can_write', true)->where('s.active', true)
-            ->pluck('s.id');
-
-        return $admins->contains($u->id) && $admins->count() === 1;
     }
 }

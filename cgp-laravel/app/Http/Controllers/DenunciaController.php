@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\CaseFile;
-use App\Models\Citizen;
+use App\Models\Profesion;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class DenunciaController extends Controller
@@ -17,37 +15,13 @@ class DenunciaController extends Controller
     // Código SITUR (Ministerio de las Comunas): comuna, circuito comunal, consejo comunal o formato territorial.
     const RE_SITUR = '/^(?:C-(?:MIX|RUR|URB)-(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-\d{4}|CC-(?:MIX|RUR|URB)-(?:19|20)\d{2}-\d{2,4}-\d{4}|CEC-[A-Z]{2,3}-\d{3,4}|(?:0[1-9]|1\d|2[0-5])-(?:0[1-9]|[1-9]\d)(?:-\d{2,4}){1,3})$/';
 
-    // Valores del formulario → códigos de catálogo en la base de datos.
-    const TIPOS_TRAMITE = [
-        'denuncia' => 'COMPLAINT',
-        'queja' => 'GRIEVANCE',
-        'reclamo' => 'CLAIM',
-        'peticion' => 'PETITION',
-        'sugerencia' => 'SUGGESTION',
-    ];
+    const TIPOS_TRAMITE = CaseFile::TIPOS_TRAMITE;
 
-    const TIPOS_DOC = ['V' => 'V', 'E' => 'E', 'P' => 'PASSPORT'];
+    const TIPOS_DOC = CaseFile::TIPOS_DOC;
 
-    const TIPOS_SENALADO = [
-        'persona_natural' => 'NATURAL_PERSON',
-        'persona_juridica' => 'LEGAL_ENTITY',
-        'organo_ente' => 'GOV_AGENCY',
-        'comuna' => 'COMMUNE',
-        'consejo_comunal' => 'COMMUNAL_COUNCIL',
-        'juez_paz' => 'JUSTICE_OF_PEACE',
-        'otro' => 'OTHER',
-    ];
+    const TIPOS_SENALADO = CaseFile::TIPOS_SENALADO;
 
-    const EVIDENCIAS = [
-        'ci_testigo' => 'WITNESS_ID',
-        'ci_denunciante' => 'CLAIMANT_ID',
-        'carta_exposicion' => 'COVER_LETTER',
-        'fotografias' => 'PHOTOS',
-        'video' => 'VIDEO',
-        'grabacion_voz' => 'AUDIO',
-        'testimonio_escrito' => 'WRITTEN_TESTIMONY',
-        'otros_docs' => 'OTHER',
-    ];
+    const EVIDENCIAS = CaseFile::EVIDENCIAS;
 
     public function create()
     {
@@ -56,6 +30,8 @@ class DenunciaController extends Controller
 
         return view('denuncias', [
             'venezuelaGeo' => $venezuelaGeo,
+            'profesiones' => Profesion::nombresParaSelect(),
+            'profesionNinguna' => Profesion::NINGUNA,
         ]);
     }
 
@@ -364,150 +340,13 @@ class DenunciaController extends Controller
         ]);
 
         $d = $v->validate();
-        $c = $d['ciudadano'];
-        $esConsulta = $d['tipo_tramite'] === 'denuncia' && ($d['es_consulta'] ?? false);
 
         try {
-            $case = DB::transaction(function () use ($d, $c, $esConsulta, $request, $solicitudId, $tieneSolicitudIdValido) {
-            $docTypeId = $this->catalogId('id_document_type', self::TIPOS_DOC[$c['tipo_doc']]);
-            $claimTypeId = $this->catalogId('claim_type', self::TIPOS_TRAMITE[$d['tipo_tramite']]);
-
-            // Verificación de duplicado reciente (Anti-doble clic / Spam / Idempotencia)
-            $existingCitizen = Citizen::where('id_doc_type_id', $docTypeId)
-                ->where('id_doc_number', $c['nro_doc'])
-                ->lockForUpdate()
-                ->first();
-
-            if ($existingCitizen) {
-                $duplicado = CaseFile::where('citizen_id', $existingCitizen->id)
-                    ->where('claim_type_id', $claimTypeId)
-                    ->where('created_at', '>=', now()->subMinutes(5))
-                    ->whereRaw('TRIM(narrative) = ?', [trim($d['narracion'])])
-                    ->first();
-
-                if ($duplicado) {
-                    abort(response()->json([
-                        'duplicado'      => true,
-                        'case_number'    => $duplicado->case_number,
-                        'tracking_code'  => $duplicado->tracking_code,
-                        'planilla_url'   => route('denuncias.planilla', $duplicado->tracking_code),
-                        'dias_confirmacion'          => $duplicado->data_confirmation_days ?? 5,
-                        'fecha_limite_confirmacion'  => $duplicado->data_confirmation_deadline
-                            ? date('d/m/Y', strtotime($duplicado->data_confirmation_deadline))
-                            : null,
-                        'message' => 'Ya existe un trámite idéntico registrado recientemente con el expediente N° ' . $duplicado->case_number . '. Si se trató de un error de envío involuntario, no se preocupe: su solicitud original ya fue recibida exitosamente.',
-                    ], 422));
-                }
-            }
-
-            $citLatVal = isset($datos['cit_lat']) && is_numeric($datos['cit_lat']) ? (float) $datos['cit_lat'] : null;
-            $citLngVal = isset($datos['cit_lng']) && is_numeric($datos['cit_lng']) ? (float) $datos['cit_lng'] : null;
-
-            // Si el ciudadano ya existe (misma cédula) se actualizan sus datos.
-            $citizen = ($existingCitizen ?? new Citizen([
-                'id_doc_type_id' => $docTypeId,
-                'id_doc_number' => $c['nro_doc'],
-            ]))->fill([
-                'first_name' => trim($c['primer_nombre'].' '.($c['segundo_nombre'] ?? '')),
-                'last_name' => trim($c['primer_apellido'].' '.($c['segundo_apellido'] ?? '')),
-                'sex' => $c['sexo'],
-                'birth_date' => $c['fecha_nac'] ?? null,
-                'email' => $c['correo'],
-                'mobile_phone' => ($c['telf_cel'] ?? null) ?: null,
-                'address' => $c['direccion'],
-                'parish' => $c['parroquia'] ?? null,
-                'municipality' => ($c['municipio'] ?? null) ?: 'Páez',
-                'city' => $c['ciudad'] ?? null,
-                'contact_data' => array_filter([
-                    'home_phone' => $c['telf_hab'] ?? null,
-                    'work_phone' => $c['telf_trab'] ?? null,
-                    'birth_place' => $c['lugar_nac'] ?? null,
-                    'marital_status' => $c['estado_civil'] ?? null,
-                    'education_level' => $c['nivel_educativo'] ?? null,
-                    'profession' => $c['profesion'] ?? null,
-                    'occupation' => $c['ocupacion'] ?? null,
-                    'lat' => $citLatVal,
-                    'lng' => $citLngVal,
-                ], fn ($v) => $v !== null && $v !== ''),
-            ]);
-            $citizen->id ??= (string) Str::uuid();
-            $citizen->save();
-
-            $otraInstVal = $d['otra_instancia'] ?? 'no';
-            $isOtraInstanciaSi = ($otraInstVal === 'si' || $otraInstVal === true || $otraInstVal === 1 || $otraInstVal === '1');
-            $isOtraInstanciaNoSe = ($otraInstVal === 'no_se');
-
-            $diasConfirmacion = 5;
-            $fechaLimiteConfirmacion = now()->addDays($diasConfirmacion)->toDateString();
-
-            $lat = isset($d['ubicacion_lat']) && is_numeric($d['ubicacion_lat']) ? (float) $d['ubicacion_lat'] : (isset($d['sen_lat']) && is_numeric($d['sen_lat']) ? (float) $d['sen_lat'] : null);
-            $lng = isset($d['ubicacion_lng']) && is_numeric($d['ubicacion_lng']) ? (float) $d['ubicacion_lng'] : (isset($d['sen_lng']) && is_numeric($d['sen_lng']) ? (float) $d['sen_lng'] : null);
-
-            $case = CaseFile::create([
-                // Si el cliente envió una clave de idempotencia válida, usarla como ID
-                // del expediente: así si esta transacción ya se ejecutó antes (y la
-                // respuesta se perdió en la red), el lookup de idempotencia al inicio
-                // del método la encontrará en el próximo intento y devolverá éxito.
-                'id' => $tieneSolicitudIdValido
-                    ? $solicitudId
-                    : (string) Str::uuid(),
-                'claim_type_id' => $this->catalogId('claim_type', self::TIPOS_TRAMITE[$d['tipo_tramite']]),
-                'status_id' => $this->catalogId('case_status', 'RECEIVED'),
-                'citizen_id' => $citizen->id,
-                'narrative' => $d['narracion'],
-                'incident_location' => $d['ubicacion_senalado'] ?? null,
-                'incident_lat' => $lat,
-                'incident_lng' => $lng,
-                'data_confirmation_days' => $diasConfirmacion,
-                'data_confirmation_deadline' => $fechaLimiteConfirmacion,
-                'data_confirmed_at' => null,
-                'other_instance' => $isOtraInstanciaSi,
-                'other_instance_name' => $isOtraInstanciaSi ? ($d['cual_instancia'] ?? null) : ($isOtraInstanciaNoSe ? 'No sé' : null),
-                'is_popular_consultation' => $esConsulta,
-                'sworn_declaration' => true,
-                'declaration_date' => now(),
-            ]);
-
-            foreach ($d['senalados'] ?? [] as $s) {
-                $case->respondents()->create([
-                    'respondent_type_id' => $this->catalogId('respondent_type', self::TIPOS_SENALADO[$s['tipo']]),
-                    'location' => $d['ubicacion_senalado'],
-                    'attributes' => $s['campos'] ?? [],
-                ]);
-            }
-
-            if ($esConsulta) {
-                DB::table('popular_consultation')->insert([
-                    'case_file_id' => $case->id,
-                    'project_name' => $d['proyecto']['nombre'],
-                    'approval_date' => $d['proyecto']['fecha'],
-                    'project_amount' => $d['proyecto']['monto'],
-                    'funding_entity' => $d['proyecto']['financiador'],
-                    'situr_code' => $d['proyecto']['situr'] ?? null,
-                ]);
-            }
-
-            foreach ($request->file('evidencias', []) as $tipo => $archivos) {
-                if (! isset(self::EVIDENCIAS[$tipo])) {
-                    continue;
-                }
-                DB::table('case_physical_doc')->insert([
-                    'case_file_id' => $case->id,
-                    'physical_doc_type_id' => $this->catalogId('physical_doc_type', self::EVIDENCIAS[$tipo]),
-                ]);
-                foreach ($archivos as $archivo) {
-                    DB::table('evidence_file')->insert([
-                        'case_file_id' => $case->id,
-                        'original_name' => $archivo->getClientOriginalName(),
-                        'mime_type' => $archivo->getMimeType(),
-                        'size_bytes' => $archivo->getSize(),
-                        'storage_url' => $archivo->store("evidencias/{$case->id}"),
-                    ]);
-                }
-            }
-
-            return $case->refresh(); // trae case_number y tracking_code generados por la BD
-        });
+            $resultado = CaseFile::registrarDenuncia(
+                $d,
+                $request->file('evidencias', []),
+                $tieneSolicitudIdValido ? $solicitudId : null
+            );
         } catch (QueryException $e) {
             // Condición de carrera: otro request concurrente con el mismo solicitud_id
             // (o mismo ciudadano nuevo) ganó la carrera y ya insertó el registro.
@@ -517,15 +356,31 @@ class DenunciaController extends Controller
             throw $e;
         }
 
-        return $this->respuestaExpediente($case, 201);
+        if ($resultado['duplicado']) {
+            $duplicado = $resultado['duplicado'];
+
+            return response()->json([
+                'duplicado' => true,
+                'case_number' => $duplicado->case_number,
+                'tracking_code' => $duplicado->tracking_code,
+                'planilla_url' => route('denuncias.planilla', $duplicado->tracking_code),
+                'dias_confirmacion' => $duplicado->data_confirmation_days ?? 5,
+                'fecha_limite_confirmacion' => $duplicado->data_confirmation_deadline
+                    ? date('d/m/Y', strtotime($duplicado->data_confirmation_deadline))
+                    : null,
+                'message' => 'Ya existe un trámite idéntico registrado recientemente con el expediente N° '.$duplicado->case_number.'. Si se trató de un error de envío involuntario, no se preocupe: su solicitud original ya fue recibida exitosamente.',
+            ], 422);
+        }
+
+        return $this->respuestaExpediente($resultado['case'], 201);
     }
 
     private function respuestaExpediente(CaseFile $case, int $status = 201)
     {
         return response()->json([
-            'case_number'               => $case->case_number,
-            'tracking_code'             => $case->tracking_code,
-            'dias_confirmacion'         => $case->data_confirmation_days ?? 5,
+            'case_number' => $case->case_number,
+            'tracking_code' => $case->tracking_code,
+            'dias_confirmacion' => $case->data_confirmation_days ?? 5,
             'fecha_limite_confirmacion' => $case->data_confirmation_deadline
                 ? date('d/m/Y', strtotime($case->data_confirmation_deadline))
                 : null,
@@ -537,258 +392,30 @@ class DenunciaController extends Controller
     public function confirmarDatos(Request $request, string $trackingCode)
     {
         $case = CaseFile::where('tracking_code', strtolower(trim($trackingCode)))->firstOrFail();
-
-        $status = DB::table('case_status')->where('id', $case->status_id)->first();
-        if ($status && $status->code !== 'RECEIVED') {
-            return response()->json([
-                'ok' => false,
-                'mensaje' => 'El expediente ya se encuentra en fase de ' . $status->name . ', por lo que el lapso inicial de confirmación ha concluido.',
-            ], 422);
-        }
-
-        if ($case->data_confirmed_at) {
-            return response()->json([
-                'ok' => true,
-                'mensaje' => 'Sus datos ya fueron validados anteriormente el ' . date('d/m/Y h:i a', strtotime($case->data_confirmed_at)) . '.',
-                'ya_confirmado' => true,
-            ]);
-        }
-
         $rectificacion = trim((string) $request->input('observacion_rectificacion', ''));
+        $resultado = $case->confirmarDatosPublico($rectificacion);
 
-        $case->update([
-            'data_confirmed_at' => now(),
-        ]);
-
-        $notaHistorial = 'El denunciante revisó y confirmó la conformidad de sus datos registrados.';
-        if ($rectificacion !== '') {
-            $notaHistorial .= ' Detalle de rectificación indicado por el ciudadano: ' . $rectificacion;
-        }
-
-        try {
-            DB::table('case_action')->insert([
-                'case_file_id' => $case->id,
-                'user_id' => DB::table('staff_user')->where('email', 'admin@cgp.gob.ve')->value('id') ?? DB::table('staff_user')->value('id'),
-                'action_type' => 'NOTE',
-                'payload' => json_encode([
-                    'accion' => 'DATA_CONFIRMATION',
-                    'nota' => $notaHistorial,
-                    'fecha_confirmacion' => now()->toIso8601String(),
-                ]),
-            ]);
-        } catch (\Throwable $th) {
-            // Ignorar si falla el insert opcional de auditoría
-        }
-
-        return response()->json([
-            'ok' => true,
-            'mensaje' => '¡Conformidad de datos registrada con éxito! El expediente continuará con su curso administrativo.',
-            'data_confirmed_at' => now()->format('d/m/Y h:i a'),
-        ]);
+        return response()->json($resultado['body'], $resultado['http']);
     }
 
     /** Consulta pública del estatus y observaciones del trámite: tipo, fecha, estatus y observaciones (sin datos sensibles del ciudadano). */
     public function estado(Request $request)
     {
         $codigo = strtoupper(trim((string) $request->query('codigo')));
+        $datos = CaseFile::consultarEstadoPublico($codigo);
 
-        $case = DB::table('case_file as c')
-            ->join('claim_type as t', 't.id', '=', 'c.claim_type_id')
-            ->join('case_status as s', 's.id', '=', 'c.status_id')
-            ->where(fn ($q) => $q->where('c.case_number', $codigo)->orWhere('c.tracking_code', strtolower($codigo)))
-            ->first([
-                'c.id',
-                'c.case_number',
-                'c.tracking_code',
-                't.name as tipo',
-                't.code as tipo_codigo',
-                'c.created_at',
-                's.name as estatus',
-                's.code as estatus_codigo',
-                's.is_terminal',
-                'c.analyst_notes',
-                'c.incident_location',
-                'c.incident_lat',
-                'c.incident_lng',
-                'c.data_confirmation_days',
-                'c.data_confirmation_deadline',
-                'c.data_confirmed_at',
-                'c.subsanation_deadline',
-                'c.subsanation_completed_at',
-                'c.subsanation_missing_docs',
-                'c.closure_auto_number',
-                'c.closure_auto_date',
-                'c.closure_reason',
-            ]);
+        abort_unless($datos !== null, 404, 'No existe un trámite con ese código.');
 
-        abort_unless($case, 404, 'No existe un trámite con ese código.');
-
-        $acciones = DB::table('case_action')
-            ->where('case_file_id', $case->id)
-            ->orderByDesc('performed_at')
-            ->orderByDesc('id')
-            ->get(['action_type', 'payload', 'performed_at']);
-
-        $observaciones = [];
-        foreach ($acciones as $a) {
-            $payload = is_array($a->payload) ? $a->payload : json_decode((string) $a->payload, true);
-            $texto = trim((string) ($payload['nota'] ?? ''));
-            if ($texto !== '') {
-                $observaciones[] = [
-                    'fecha' => date('d/m/Y', strtotime($a->performed_at)),
-                    'texto' => $texto,
-                ];
-            }
-        }
-
-        if (empty($observaciones) && ! empty($case->analyst_notes)) {
-            $observaciones[] = [
-                'fecha' => date('d/m/Y', strtotime($case->created_at)),
-                'texto' => trim($case->analyst_notes),
-            ];
-        }
-
-        $ultimaObservacion = $observaciones[0]['texto'] ?? null;
-
-        $deadline = $case->data_confirmation_deadline ? \Illuminate\Support\Carbon::parse($case->data_confirmation_deadline)->endOfDay() : null;
-        $diasRestantes = $deadline ? (int) ceil(now()->diffInDays($deadline, false)) : 0;
-        $confirmacionVigente = ($deadline && now()->lte($deadline) && empty($case->data_confirmed_at) && $case->estatus_codigo === 'RECEIVED');
-
-        $subDeadline = $case->subsanation_deadline ? \Illuminate\Support\Carbon::parse($case->subsanation_deadline)->endOfDay() : null;
-        $diasSubsanacion = $subDeadline ? \App\Support\DacEstados::diasHabilesRestantes($subDeadline) : 0;
-        $subsanacionVigente = ($case->estatus_codigo === 'SUBSANATION' && $subDeadline && now()->lte($subDeadline));
-        $subsanacionVencida = ($case->estatus_codigo === 'SUBSANATION' && $subDeadline && now()->gt($subDeadline));
-
-        $respuestasCiudadano = collect();
-        try {
-            $respuestasCiudadano = DB::table('case_citizen_response')
-                ->where('case_file_id', $case->id)
-                ->orderByDesc('response_date')
-                ->orderByDesc('created_at')
-                ->get(['response_type', 'response_date', 'referred_entity', 'legal_basis', 'office_circular', 'subsanation_days', 'response_text', 'issued_by_name', 'issued_by_cargo']);
-        } catch (\Throwable $th) {
-            $respuestasCiudadano = collect();
-        }
-
-        $mensajeEstado = null;
-        try {
-            $msgRow = DB::table('mensajes_estado')
-                ->where('estado_codigo', $case->estatus_codigo)
-                ->where('activo', true)
-                ->first(['titulo', 'mensaje']);
-            if ($msgRow && trim((string) $msgRow->mensaje) !== '') {
-                $mensajeEstado = [
-                    'titulo' => $msgRow->titulo,
-                    'texto' => $msgRow->mensaje,
-                ];
-            }
-        } catch (\Throwable $th) {
-            $mensajeEstado = null;
-        }
-
-        $remisionActual = null;
-        try {
-            $remRow = DB::table('case_remisiones')
-                ->where('case_file_id', $case->id)
-                ->orderByDesc('created_at')
-                ->first(['ente_destino', 'unidad_interna', 'ente_externo', 'numero_oficio', 'fecha_remision']);
-            if ($remRow) {
-                $remisionActual = [
-                    'ente_destino' => $remRow->ente_destino,
-                    'destino_especifico' => $remRow->unidad_interna ?: $remRow->ente_externo,
-                    'numero_oficio' => $remRow->numero_oficio,
-                    'fecha_remision' => $remRow->fecha_remision ? date('d/m/Y', strtotime($remRow->fecha_remision)) : null,
-                ];
-            }
-        } catch (\Throwable $th) {
-            $remisionActual = null;
-        }
-
-        return response()->json([
-            'case_number' => $case->case_number,
-            'tracking_code' => $case->tracking_code,
-            'tipo' => $case->tipo,
-            'tipo_codigo' => $case->tipo_codigo,
-            'fecha' => date('d/m/Y', strtotime($case->created_at)),
-            'estatus' => $case->estatus,
-            'estatus_codigo' => $case->estatus_codigo,
-            'cerrado' => (bool) $case->is_terminal,
-            'mensaje_estado' => $mensajeEstado,
-            'remision_actual' => $remisionActual,
-            'observacion' => $ultimaObservacion,
-            'observaciones' => $observaciones,
-            'incident_location' => $case->incident_location,
-            'incident_lat' => $case->incident_lat,
-            'incident_lng' => $case->incident_lng,
-            'google_maps_url' => ($case->incident_lat && $case->incident_lng) ? "https://www.google.com/maps?q={$case->incident_lat},{$case->incident_lng}" : null,
-            'data_confirmation_days' => $case->data_confirmation_days ?? 5,
-            'data_confirmation_deadline' => $case->data_confirmation_deadline ? date('d/m/Y', strtotime($case->data_confirmation_deadline)) : null,
-            'data_confirmed_at' => $case->data_confirmed_at ? date('d/m/Y h:i a', strtotime($case->data_confirmed_at)) : null,
-            'dias_restantes_confirmacion' => max(0, $diasRestantes),
-            'confirmacion_vigente' => $confirmacionVigente,
-            'confirmacion_completada' => ! empty($case->data_confirmed_at),
-            'subsanation_deadline' => $case->subsanation_deadline ? date('d/m/Y', strtotime($case->subsanation_deadline)) : null,
-            'subsanation_missing_docs' => $case->subsanation_missing_docs,
-            'dias_restantes_subsanacion' => $diasSubsanacion,
-            'subsanacion_vigente' => $subsanacionVigente,
-            'subsanacion_vencida' => $subsanacionVencida,
-            'closure_auto_number' => $case->closure_auto_number,
-            'closure_auto_date' => $case->closure_auto_date ? date('d/m/Y', strtotime($case->closure_auto_date)) : null,
-            'closure_reason' => $case->closure_reason,
-            'respuestas_ciudadano' => $respuestasCiudadano->map(fn ($r) => [
-                'tipo' => $r->response_type,
-                'fecha' => date('d/m/Y', strtotime($r->response_date)),
-                'ente_remitido' => $r->referred_entity,
-                'fundamento' => $r->legal_basis,
-                'circular' => $r->office_circular,
-                'dias_subsanacion' => $r->subsanation_days,
-                'firmante' => trim(($r->issued_by_name ?? '').' — '.($r->issued_by_cargo ?? '')),
-                'mensaje' => $r->response_text,
-            ])->values()->all(),
-        ]);
+        return response()->json($datos);
     }
 
     public function planilla(string $trackingCode)
     {
-        $case = CaseFile::with(['citizen', 'claimType', 'respondents.respondentType'])
-            ->where('tracking_code', $trackingCode)
-            ->firstOrFail();
+        $datos = CaseFile::datosParaPlanilla($trackingCode);
+        $pdf = Pdf::loadView('pdf.planilla', $datos)
+            ->setPaper('letter')
+            ->setOption('dpi', 120); // escala 96→120: el diseño (≈32cm) cabe en una hoja carta
 
-        $pdf = Pdf::loadView('pdf.planilla', [
-            'case' => $case,
-            'c' => $case->citizen,
-            'docTipo' => DB::table('id_document_type')->where('id', $case->citizen->id_doc_type_id)->value('code'),
-            'consulta' => DB::table('popular_consultation')->where('case_file_id', $case->id)->first(),
-            'evidencias' => DB::table('case_physical_doc')
-                ->join('physical_doc_type', 'physical_doc_type.id', '=', 'case_physical_doc.physical_doc_type_id')
-                ->where('case_file_id', $case->id)
-                ->pluck('physical_doc_type.code')
-                ->all(),
-            'senalados' => $case->respondents->map(fn ($r) => $this->filaSenalado($r->attributes ?? []))->all(),
-            'tiposSenalado' => $case->respondents->pluck('respondentType.code')->all(),
-        ])->setPaper('letter')->setOption('dpi', 120); // escala 96→120: el diseño (≈32cm) cabe en una hoja carta
-
-        return $pdf->stream("planilla-{$case->case_number}.pdf");
-    }
-
-    /** Reparte los campos libres del señalado en las columnas 23–27 de la planilla. */
-    private function filaSenalado(array $a): array
-    {
-        $doc = fn ($tipo, $nro) => isset($a[$nro]) ? trim(($a[$tipo] ?? '').'-'.$a[$nro], '-') : null;
-
-        return [
-            'cedula' => $doc('pn-tipo-doc', 'pn-nro-doc') ?? $doc('jp-tipo-doc', 'jp-nro-doc') ?? $a['ot-documento'] ?? '',
-            'nombre' => $a['pn-nombres'] ?? $a['jp-nombres'] ?? $a['pj-razon'] ?? $a['oe-nombre'] ?? $a['ot-nombre'] ?? '',
-            'comuna' => $a['cm-nombre'] ?? $a['cc-nombre'] ?? '',
-            'situr' => $a['cm-situr'] ?? $a['cc-situr'] ?? '',
-            'rif' => $a['pj-rif'] ?? $a['oe-rif'] ?? $a['cc-rif'] ?? '',
-            'otro' => $a['ot-tipo'] ?? null,
-        ];
-    }
-
-    private function catalogId(string $table, string $code): int
-    {
-        return DB::table($table)->where('code', $code)->value('id')
-            ?? abort(500, "Falta el código {$code} en el catálogo {$table}");
+        return $pdf->stream("planilla-{$datos['case']->case_number}.pdf");
     }
 }

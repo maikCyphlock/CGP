@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Oac;
 
 use App\Http\Controllers\Controller;
 use App\Models\CaseFile;
-use App\Models\CaseRemision;
 use App\Models\Funcionario;
 use App\Support\DacEstados;
 use Illuminate\Http\Request;
@@ -323,122 +322,13 @@ class ExpedienteController extends Controller
             abort(403);
         }
 
-        $mensaje = DB::transaction(function () use ($d, $expediente, $user, $request) {
-            // Bloquea la fila: dos personas no pueden mover el mismo expediente a la vez.
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-            $estatus = $this->estatus();
-            $actual = $estatus->firstWhere('id', $e->status_id);
-
-            if ($actual->code !== $d['desde']) {
-                return ['error' => "Otro usuario actualizó este expediente mientras usted lo revisaba (ahora está en {$actual->name}). Revise los cambios e intente de nuevo."];
-            }
-
-            $destino = $d['estatus'] ?? null;
-            if (! $destino) {
-                $this->registrar($e, $user, 'NOTE', ['nota' => $d['nota']]);
-
-                return ['ok' => 'Observación registrada.'];
-            }
-
-            if (! in_array($destino, self::TRANSICIONES[$actual->code] ?? [], true)) {
-                return ['error' => "Un expediente en {$actual->name} no puede pasar a ese estatus."];
-            }
-
-            // Regla de negocio: Lapso de anticipación para confirmar/rectificar datos (solo al formalizar desde RECEIVED)
-            $deadline = $e->data_confirmation_deadline ? \Illuminate\Support\Carbon::parse($e->data_confirmation_deadline)->endOfDay() : null;
-            if ($actual->code === 'RECEIVED' && in_array($destino, ['PROCESSING', 'IN_REVIEW'], true) && $deadline && now()->lte($deadline) && empty($e->data_confirmed_at) && ! $request->boolean('ignorar_lapso_confirmacion')) {
-                return ['error' => 'El denunciante tiene un lapso activo de anticipación para confirmar o rectificar sus datos que vence el ' . $deadline->format('d/m/Y') . '. Para formalizar excepcionalmente antes de dicho vencimiento, marque la confirmación correspondiente en el formulario.'];
-            }
-
-            $nuevo = $estatus->firstWhere('code', $destino);
-            if (! $nuevo) {
-                return ['error' => "El estatus destino {$destino} no se encuentra disponible en el catálogo del sistema."];
-            }
-
-            $cambios = ['status_id' => $nuevo->id];
-            if (in_array($destino, ['PROCESSING', 'IN_REVIEW'], true) && ! $e->protocolized_at) {
-                $cambios += ['protocolized_at' => now(), 'received_by' => $user->id];
-            }
-            if ($actual->code === 'SUBSANATION' && $destino === 'PROCESSING') {
-                $cambios['subsanation_completed_at'] = now();
-            }
-            if ($destino === 'SUBSANATION') {
-                $diasHabiles = (int) ($d['subsanation_days'] ?? 5);
-                $cambios += [
-                    'subsanation_started_at' => now(),
-                    'subsanation_deadline' => DacEstados::sumarDiasHabiles(now(), $diasHabiles)->toDateString(),
-                    'subsanation_completed_at' => null,
-                    'subsanation_missing_docs' => $d['subsanation_missing_docs'] ?? $e->subsanation_missing_docs,
-                ];
-            }
-
-            $unidadNombre = null;
-            if ($destino === 'REFERRED') {
-                $unidadNombre = DB::table('referral_unit')->where('id', $d['referral_unit_id'])->value('name');
-                $cambios += [
-                    'referral_unit_id' => $d['referral_unit_id'],
-                    'assigned_unit_id' => $d['referral_unit_id'],
-                    'referred_at' => now(),
-                    'referred_by' => $user->id,
-                    'referral_letter_url' => $d['referral_letter_url'] ?? null,
-                    'deriv_scope' => 'Competencia de la Contraloría del Municipio Páez',
-                    'deriv_dest_type' => $unidadNombre === 'Unidad de Auditoría Interna (UAI)' ? 'Unidad de Auditoría Interna' : 'Contraloría del Municipio Páez',
-                    'deriv_unit' => $unidadNombre,
-                    'deriv_office_date' => now()->toDateString(),
-                    'deriv_letter_url' => $d['referral_letter_url'] ?? null,
-                ];
-            }
-
-            if (in_array($destino, ['ARCHIVED', 'INVALIDATED'], true)) {
-                $dacOk = $request->boolean('dac_approved');
-                $contralorOk = $request->boolean('comptroller_approved');
-                $cambios += [
-                    'closure_auto_number' => $d['closure_auto_number'] ?? $e->closure_auto_number,
-                    'closure_auto_date' => $d['closure_auto_date'] ?? now()->toDateString(),
-                    'closure_auto_url' => $d['closure_auto_url'] ?? $e->closure_auto_url,
-                    'closure_reason' => $d['closure_reason'] ?? $e->closure_reason,
-                    'dac_approved' => $dacOk,
-                    'dac_approved_by' => $dacOk ? ($d['dac_approved_by'] ?? $user->nombre) : null,
-                    'dac_approved_at' => $dacOk ? now() : null,
-                    'comptroller_approved' => $contralorOk,
-                    'comptroller_approved_by' => $contralorOk ? ($d['comptroller_approved_by'] ?? 'Contralor(a) Municipal') : null,
-                    'comptroller_approved_at' => $contralorOk ? now() : null,
-                ];
-            }
-
-            $e->update($cambios);
-
-            if ($destino === 'REFERRED') {
-                CaseRemision::create([
-                    'case_file_id' => $e->id,
-                    'user_id' => $user->id,
-                    'ambito_competencia' => 'Competencia de la Contraloría del Municipio Páez',
-                    'ente_destino' => $unidadNombre === 'Unidad de Auditoría Interna (UAI)' ? 'Unidad de Auditoría Interna' : 'Contraloría del Municipio Páez',
-                    'unidad_interna' => $unidadNombre,
-                    'referral_unit_id' => $d['referral_unit_id'],
-                    'fecha_remision' => now()->toDateString(),
-                    'oficio_url' => $d['referral_letter_url'] ?? null,
-                    'observacion' => $d['nota'],
-                ]);
-            }
-
-            // El trigger escribe el historial; aquí se completa quién hizo el cambio.
-            $logId = DB::table('case_status_log')->where('case_file_id', $e->id)->where('new_status', $nuevo->id)->max('id');
-            DB::table('case_status_log')->where('id', $logId)->update(['changed_by' => $user->id]);
-
-            $this->registrar($e, $user, 'STATUS_CHANGE', [
-                'de' => $actual->code,
-                'a' => $destino,
-                'nota' => $d['nota'],
-                'unidad' => $destino === 'REFERRED' ? $unidadNombre : null,
-                'oficio' => $destino === 'REFERRED' ? ($d['referral_letter_url'] ?? null) : null,
-                'subsanacion_limite' => $destino === 'SUBSANATION' ? ($cambios['subsanation_deadline'] ?? null) : null,
-                'auto_numero' => in_array($destino, ['ARCHIVED', 'INVALIDATED'], true) ? ($d['closure_auto_number'] ?? null) : null,
-                'causal' => $destino === 'INVALIDATED' ? ($d['closure_reason'] ?? null) : null,
-            ]);
-
-            return ['ok' => "Expediente actualizado a {$nuevo->name}."];
-        });
+        $mensaje = $expediente->cambiarEstado(
+            $d,
+            $user,
+            $request->boolean('ignorar_lapso_confirmacion'),
+            $request->boolean('dac_approved'),
+            $request->boolean('comptroller_approved')
+        );
 
         return isset($mensaje['error'])
             ? back()->withErrors(['estatus' => $mensaje['error']])
@@ -456,25 +346,11 @@ class ExpedienteController extends Controller
             'physical_docs_date.before_or_equal' => 'La fecha de consignación no puede ser futura.',
         ]);
 
-        $consignados = $request->boolean('physical_docs_submitted');
-        $user = $request->user();
-
-        DB::transaction(function () use ($d, $expediente, $consignados, $user) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-            $e->update([
-                'physical_docs_submitted' => $consignados,
-                'physical_docs_date' => $consignados ? ($d['physical_docs_date'] ?? now()->toDateString()) : null,
-                'physical_file_number' => filled($d['physical_file_number'] ?? null) ? trim($d['physical_file_number']) : $e->physical_file_number,
-            ]);
-
-            $this->registrar($e, $user, 'DOCUMENT_CHECK', [
-                'consignados' => $consignados ? 'Sí' : 'No',
-                'expediente_fisico' => $e->physical_file_number,
-                'nota' => $consignados
-                    ? 'Se registró la consignación física de los recaudos en sede.'
-                    : 'Se marcó pendiente la consignación física de los recaudos.',
-            ]);
-        });
+        $expediente->actualizarRecaudosFisicos(
+            $d,
+            $request->boolean('physical_docs_submitted'),
+            $request->user()
+        );
 
         return redirect()->route('oac.expedientes.show', $expediente)
             ->with('seccion_activa', 'seccion-expediente')
@@ -487,28 +363,7 @@ class ExpedienteController extends Controller
      */
     public function validarComparecencia(Request $request, CaseFile $expediente)
     {
-        $user = $request->user();
-
-        DB::transaction(function () use ($expediente, $user) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-
-            $cambios = [
-                'data_confirmed_at' => now(),
-                'physical_docs_submitted' => true,
-                'physical_docs_date' => now()->toDateString(),
-            ];
-
-            if (! empty($e->subsanation_deadline) && empty($e->subsanation_completed_at)) {
-                $cambios['subsanation_completed_at'] = now();
-            }
-
-            $e->update($cambios);
-
-            $this->registrar($e, $user, 'DOCUMENT_CHECK', [
-                'nota' => 'Comparecencia presencial del ciudadano: Se presentó en sede OAC, verificó la conformidad de sus datos y consignó los recaudos requeridos.',
-                'fecha_confirmacion' => now()->toDateTimeString(),
-            ]);
-        });
+        $expediente->registrarComparecencia($request->user());
 
         return redirect()->route('oac.expedientes.show', $expediente)
             ->with('ok', 'Se registró satisfactoriamente la comparecencia del ciudadano. Se verificaron sus datos y entrega de recaudos.');
@@ -522,17 +377,7 @@ class ExpedienteController extends Controller
             'analyst_notes' => 'nullable|string|max:3000',
         ], ['analyst_notes.max' => 'Las notas no pueden superar 3000 caracteres.']);
 
-        DB::transaction(function () use ($d, $expediente, $request) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-            $cerrado = DB::table('case_status')->where('id', $e->status_id)->value('is_terminal');
-            abort_if($cerrado, 422, 'El expediente está cerrado y no se puede clasificar.');
-
-            $e->update(['irregularity_type_id' => $d['irregularity_type_id'] ?? null, 'analyst_notes' => $d['analyst_notes'] ?? null]);
-            $this->registrar($e, $request->user(), 'CLASSIFICATION', [
-                'irregularidad' => DB::table('irregularity_type')->where('id', $d['irregularity_type_id'] ?? null)->value('name'),
-                'nota' => $d['analyst_notes'] ?? null,
-            ]);
-        });
+        abort_unless($expediente->clasificar($d, $request->user()), 422, 'El expediente está cerrado y no se puede clasificar.');
 
         return redirect()->route('oac.expedientes.show', $expediente)->with('ok', 'Clasificación guardada.');
     }
@@ -550,36 +395,8 @@ class ExpedienteController extends Controller
                 'assignment_notes.max' => 'Las notas de asignación no pueden superar 2000 caracteres.',
             ]);
 
-            $user = $request->user();
             $func = Funcionario::findOrFail($d['funcionario_id']);
-
-            DB::transaction(function () use ($d, $expediente, $user, $func) {
-                $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-
-                $e->update([
-                    'assigned_funcionario_id' => $func->id,
-                    'assigned_area' => $func->area_direccion,
-                    'assigned_cargo' => $func->cargo,
-                    'assigned_figura' => $func->figura,
-                    'assigned_funcionario_nombre' => $func->nombre_completo,
-                    'assigned_unit_id' => $func->referral_unit_id ?? $e->assigned_unit_id,
-                    'assigned_position_id' => $func->job_position_id ?? $e->assigned_position_id,
-                    'assigned_user_id' => $func->staff_user_id,
-                    'assigned_at' => now(),
-                    'assigned_by' => $user->id,
-                    'assignment_notes' => $d['assignment_notes'] ?? null,
-                ]);
-
-                $this->registrar($e, $user, 'ASSIGNMENT', [
-                    'tipo_accion' => 'Asignación de trámite',
-                    'caso' => $e->case_number,
-                    'oficina' => $func->area_direccion,
-                    'cargo' => $func->cargo,
-                    'figura' => $func->figura,
-                    'funcionario' => $func->nombre_completo,
-                    'nota' => $d['assignment_notes'] ?? null,
-                ]);
-            });
+            $expediente->asignarPorFuncionario($func, $d['assignment_notes'] ?? null, $request->user());
 
             return redirect()->route('oac.expedientes.show', $expediente)
                 ->with('seccion_activa', 'seccion-valoracion-asignacion')
@@ -600,38 +417,7 @@ class ExpedienteController extends Controller
             'assignment_notes.max' => 'Las notas de asignación no pueden superar 2000 caracteres.',
         ]);
 
-        $user = $request->user();
-
-        DB::transaction(function () use ($d, $expediente, $user) {
-            $e = CaseFile::whereKey($expediente->id)->lockForUpdate()->firstOrFail();
-
-            $nombreOficina = DB::table('referral_unit')->where('id', $d['assigned_unit_id'])->value('name') ?? 'Oficina designada';
-            $nombreCargo = DB::table('job_position')->where('id', $d['assigned_position_id'])->value('title') ?? 'Cargo designado';
-            $nombreFuncionario = ! empty($d['assigned_user_id'])
-                ? (DB::table('staff_user')->where('id', $d['assigned_user_id'])->selectRaw("first_name || ' ' || last_name as nombre")->value('nombre') ?? null)
-                : null;
-
-            $e->update([
-                'assigned_unit_id' => $d['assigned_unit_id'],
-                'assigned_position_id' => $d['assigned_position_id'],
-                'assigned_user_id' => $d['assigned_user_id'] ?? null,
-                'assigned_area' => $nombreOficina,
-                'assigned_cargo' => $nombreCargo,
-                'assigned_funcionario_nombre' => $nombreFuncionario,
-                'assigned_at' => now(),
-                'assigned_by' => $user->id,
-                'assignment_notes' => $d['assignment_notes'] ?? null,
-            ]);
-
-            $this->registrar($e, $user, 'ASSIGNMENT', [
-                'tipo_accion' => 'Asignación de trámite',
-                'caso' => $e->case_number,
-                'oficina' => $nombreOficina,
-                'cargo' => $nombreCargo,
-                'funcionario' => $nombreFuncionario,
-                'nota' => $d['assignment_notes'] ?? null,
-            ]);
-        });
+        $expediente->asignarManual($d, $request->user());
 
         return redirect()->route('oac.expedientes.show', $expediente)
             ->with('seccion_activa', 'seccion-valoracion-asignacion')
@@ -646,18 +432,8 @@ class ExpedienteController extends Controller
         return Storage::download($f->storage_url, $f->original_name);
     }
 
-    private function registrar(CaseFile $e, $user, string $tipo, array $payload): void
-    {
-        DB::table('case_action')->insert([
-            'case_file_id' => $e->id,
-            'user_id' => $user->id,
-            'action_type' => $tipo,
-            'payload' => json_encode(array_filter($payload, fn ($v) => $v !== null)),
-        ]);
-    }
-
     private function estatus()
     {
-        return DB::table('case_status')->orderBy('sort_order')->get();
+        return CaseFile::estatusCatalogo();
     }
 }

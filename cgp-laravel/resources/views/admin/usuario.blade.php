@@ -42,7 +42,7 @@
             <tbody>
               @foreach (['oac' => 'Atención al Ciudadano · /oac', 'admin' => 'Administración · /admin'] as $grupo => $tituloGrupo)
               <tr><td colspan="4" class="ps-4 small fw-bold text-uppercase text-muted bg-light">{{ $tituloGrupo }}</td></tr>
-              @foreach ($modulos->whereIn('code', \App\Models\StaffUser::MODULOS[$grupo]) as $m)
+              @foreach ($modulos->whereIn('code', $gruposModulos[$grupo]) as $m)
                 @php($p = $permisos[$m->id] ?? null)
                 <tr>
                   <td class="ps-4">{{ $m->name }}</td>

@@ -85,4 +85,71 @@ class StaffUser extends Authenticatable
     {
         return DB::table('job_position')->where('id', $this->job_position_id)->value('title');
     }
+
+    /** Actualiza los privilegios del usuario por módulo y registra la auditoría en una transacción. */
+    public function actualizarPermisos(array $marcados, string $adminId): void
+    {
+        DB::transaction(function () use ($marcados, $adminId) {
+            foreach (DB::table('app_module')->get() as $m) {
+                $m_ = $marcados[$m->id] ?? [];
+                $escribir = ! empty($m_['write']) || ! empty($m_['delete']);
+                // Un permiso mayor implica los menores: borrar ⊂ escribir ⊂ leer.
+                $nuevo = [
+                    'can_read' => $escribir || ! empty($m_['read']),
+                    'can_write' => $escribir,
+                    'can_delete' => ! empty($m_['delete']),
+                ];
+
+                $antes = DB::table('staff_privilege')->where('user_id', $this->id)->where('module_id', $m->id)->first();
+                $antesFlags = $antes ? ['can_read' => $antes->can_read, 'can_write' => $antes->can_write, 'can_delete' => $antes->can_delete] : null;
+                if (($antesFlags ?? ['can_read' => false, 'can_write' => false, 'can_delete' => false]) == $nuevo) {
+                    continue;
+                }
+
+                DB::table('staff_privilege')->updateOrInsert(
+                    ['user_id' => $this->id, 'module_id' => $m->id],
+                    $nuevo + ['granted_by' => $adminId, 'granted_at' => now()],
+                );
+                DB::table('access_audit_log')->insert([
+                    'affected_user_id' => $this->id,
+                    'module_id' => $m->id,
+                    'admin_id' => $adminId,
+                    'action' => ! $antes ? 'GRANT' : (in_array(true, $nuevo, true) ? 'MODIFY' : 'REVOKE'),
+                    'before_state' => $antesFlags ? json_encode($antesFlags) : null,
+                    'after_state' => json_encode($nuevo),
+                ]);
+            }
+        });
+    }
+
+    /** ¿Es el único usuario activo que puede administrar accesos? Evita dejar el sistema sin administrador. */
+    public function esUltimoAdministrador(): bool
+    {
+        $admins = DB::table('staff_privilege as p')
+            ->join('app_module as m', 'm.id', '=', 'p.module_id')
+            ->join('staff_user as s', 's.id', '=', 'p.user_id')
+            ->where('m.code', 'ACCESS')
+            ->where('p.can_write', true)
+            ->where('s.active', true)
+            ->pluck('s.id');
+
+        return $admins->contains($this->id) && $admins->count() === 1;
+    }
+
+    public function permisosPorModulo(): Collection
+    {
+        return DB::table('staff_privilege')->where('user_id', $this->id)->get()->keyBy('module_id');
+    }
+
+    public function historialCambiosAcceso(int $limite = 15): Collection
+    {
+        return DB::table('access_audit_log as a')
+            ->join('app_module as m', 'm.id', '=', 'a.module_id')
+            ->join('staff_user as s', 's.id', '=', 'a.admin_id')
+            ->where('a.affected_user_id', $this->id)
+            ->orderByDesc('a.logged_at')
+            ->orderByDesc('a.id')
+            ->limit($limite)
+            ->get(['a.action', 'a.logged_at', 'a.after_state', 'm.name as modulo', DB::raw("s.first_name || ' ' || s.last_name as admin")]);
+    }
 }
