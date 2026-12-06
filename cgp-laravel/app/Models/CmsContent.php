@@ -37,12 +37,14 @@ class CmsContent extends Model
         return DB::table('cms_content as c')
             ->join('cms_content_type as t', 't.id', '=', 'c.content_type_id')
             ->join('staff_user as s', 's.id', '=', 'c.author_id')
+            ->where('t.code', '!=', 'ORG_CHART')
             ->orderByDesc('c.updated_at')
             ->get([
                 'c.id',
                 'c.title',
                 'c.published',
                 'c.updated_at',
+                't.code as tipo_code',
                 't.name as tipo',
                 DB::raw("s.first_name || ' ' || s.last_name as autor"),
             ]);
@@ -50,10 +52,17 @@ class CmsContent extends Model
 
     public static function tiposPublicables(): Collection
     {
+        if (! DB::table('cms_content_type')->where('code', 'IMPORTANT_NOTICE')->exists()) {
+            DB::table('cms_content_type')->insertOrIgnore([
+                'code' => 'IMPORTANT_NOTICE',
+                'name' => 'Aviso importante',
+            ]);
+        }
+
         // Solo los tipos que la portada muestra; organigrama, cartelera y guía no salen del CMS.
         return DB::table('cms_content_type')
-            ->whereIn('code', ['NEWS', 'MISSION', 'VISION'])
-            ->orderBy('name')
+            ->whereIn('code', ['NEWS', 'IMPORTANT_NOTICE', 'MISSION', 'VISION'])
+            ->orderByRaw("CASE code WHEN 'NEWS' THEN 1 WHEN 'IMPORTANT_NOTICE' THEN 2 WHEN 'MISSION' THEN 3 WHEN 'VISION' THEN 4 ELSE 5 END")
             ->get();
     }
 
@@ -118,5 +127,21 @@ class CmsContent extends Model
             ->where('id', $tipoId)
             ->whereIn('code', ['MISSION', 'VISION'])
             ->exists();
+    }
+
+    /** Elimina un contenido junto con su historial de versiones dentro de una transacción. */
+    public static function eliminarConVersiones(string $id): bool
+    {
+        return DB::transaction(function () use ($id) {
+            $actual = DB::table('cms_content')->where('id', $id)->lockForUpdate()->first();
+            if (! $actual) {
+                return false;
+            }
+
+            DB::table('cms_content_version')->where('content_id', $id)->delete();
+            DB::table('cms_content')->where('id', $id)->delete();
+
+            return true;
+        });
     }
 }

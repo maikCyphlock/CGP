@@ -1012,6 +1012,24 @@
 @endsection
 
 @section('content')
+@php
+  $nodos = collect($nodos ?? \App\Support\OrganigramaData::actual());
+  $porNivel = $nodos->groupBy('nivel');
+  $perfilesJs = $nodos->mapWithKeys(fn ($n, $id) => [
+    $id => [
+      'titulo' => $n['titulo'],
+      'nombre' => $n['nombre'],
+      'desc' => $n['desc'],
+      'foto' => $n['foto_url'],
+      'subperfiles' => collect($n['subperfiles'] ?? [])->map(fn ($s) => [
+        'nombre' => $s['nombre'],
+        'cargo' => $s['cargo'],
+        'desc' => $s['desc'],
+        'foto' => $s['foto_url'],
+      ])->values()->all(),
+    ],
+  ])->all();
+@endphp
 <!-- HERO -->
 <section class="hero-banner org-hero" style="background: linear-gradient(135deg, rgba(15, 35, 64, 0.92), rgba(26, 58, 107, 0.82)), url('{{ asset('assets/img/portadahero.jpg') }}') center/cover no-repeat;">
   <div class="hero-content">
@@ -1042,35 +1060,15 @@
   <section class="org-section">
     <div class="container">
       <div class="org-grid-container">
-        
-        <!-- Nivel 1 -->
-        <div class="org-row">
-          <div class="org-card superior" data-profile="contralor">
-            <span>DESPACHO DEL CONTRALOR</span>
+        @foreach ([1, 2, 3, 4] as $nivel)
+          <div class="org-row {{ $nivel > 1 ? 'connected' : '' }}">
+            @foreach ($porNivel->get($nivel, collect()) as $nodo)
+              <div class="org-card {{ $nodo['estilo'] === 'superior' ? 'superior' : ($nodo['estilo'] === 'control' ? 'control' : '') }}" data-profile="{{ $nodo['id'] }}">
+                <span>{{ $nodo['etiqueta'] }}</span>
+              </div>
+            @endforeach
           </div>
-        </div>
-
-        <!-- Nivel 2 -->
-        <div class="org-row connected">
-          <div class="org-card" data-profile="auditoria"><span>UNIDAD DE AUDITORÍA INTERNA</span></div>
-          <div class="org-card" data-profile="juridico"><span>DIRECCIÓN DE SERVICIOS JURÍDICOS</span></div>
-          <div class="org-card" data-profile="oac"><span>OFICINA DE ATENCIÓN AL CIUDADANO</span></div>
-        </div>
-
-        <!-- Nivel 3 -->
-        <div class="org-row connected">
-          <div class="org-card" data-profile="planificacion"><span>DIR. DE PLANIFICACIÓN Y ARCHIVO</span></div>
-          <div class="org-card" data-profile="administrativo"><span>DIRECCIÓN ADMINISTRATIVA</span></div>
-          <div class="org-card" data-profile="rrhh"><span>DIRECCIÓN DE TALENTO HUMANO</span></div>
-        </div>
-
-        <!-- Nivel 4 -->
-        <div class="org-row connected">
-          <div class="org-card control" data-profile="posterior"><span>DIR. DE CONTROL POSTERIOR</span></div>
-          <div class="org-card control" data-profile="investigativa"><span>DIR. POTESTAD INVESTIGATIVA</span></div>
-          <div class="org-card control" data-profile="responsabilidades"><span>DIR. DETERMINACIÓN DE RESPONSABILIDADES</span></div>
-        </div>
-
+        @endforeach
       </div>
     </div>
   </section>
@@ -1108,98 +1106,7 @@
 
 @push('scripts')
 <script>
-  const perfiles = {
-    'contralor': { 
-      titulo: 'Órgano Rector Superior – Despacho del Contralor', 
-      nombre: 'ABG. LEONEL LUCENA', 
-      desc: 'El vértice estratégico y la máxima instancia de gobernanza institucional. Ejerce el liderazgo directivo, la representación legal y la toma de decisiones vinculantes, dictando las directrices maestras que orientan la política de control fiscal hacia la transparentación y eficiencia de la gestión pública municipal.',
-      foto: '{{ asset('assets/img/despachocontralor.jpg') }}',
-      subperfiles: []
-    },
-    'auditoria': { 
-      titulo: 'Unidad de Soporte, Asesoría y Enlace Ciudadano', 
-      nombre: 'LIC. MERYS TOVAR', 
-      desc: 'El mecanismo de autogobierno y control endógeno. Vela con absoluta independencia funcional por la probidad en el manejo de los recursos propios de la Contraloría, blindando sus procesos internos contra cualquier desviación operativa o financiera.',
-      foto: '{{ asset('assets/img/despachoauditoria.jpg') }}',
-      subperfiles: []
-    },
-    'juridico': { 
-      titulo: 'Dirección de Servicios Jurídicos', 
-      nombre: 'ABG. ESTHER JIMÉNEZ', 
-      desc: 'El blindaje normativo de la institución. Actúa como el núcleo de consultoría legal encargado de dotar de seguridad jurídica a cada acto administrativo, auditoría y resolución, asegurando la perfecta sincronía con el ordenamiento legal venezolano.',
-      foto: '{{ asset('assets/img/despachoserviciosjuridicos.jpg') }}',
-      subperfiles: []
-    },
-    'oac': { 
-      titulo: 'Oficina de Atención al Ciudadano (OAC)', 
-      nombre: 'ING. JUAN ROMERO', 
-      desc: 'La interfaz de participación popular y democratización del control fiscal. Canaliza, procesa y da trazabilidad a las denuncias y peticiones de la comunidad, sirviendo como el puente operativo inicial donde el clamor social se transforma en materia prima para la investigación institucional.',
-      foto: '{{ asset('assets/img/despachooac.jpg') }}',
-      subperfiles: []
-    },
-    'planificacion': { 
-      titulo: 'Dirección de Planificación y Archivo', 
-      nombre: 'LIC. YOLANDA RIVERO', 
-      desc: 'El cerebro logístico y la memoria histórica del órgano. Diseña la brújula operativa de la institución mediante el seguimiento del Plan Operativo Anual (POA), al tiempo que resguarda el acervo documental e informacional bajo estrictos estándares de preservación y acceso.',
-      foto: '{{ asset('assets/img/despachoplanificacion.jpg') }}',
-      subperfiles: []
-    },
-    'administrativo': { 
-      titulo: 'Dirección Administrativa', 
-      nombre: 'LIC. MARY URRIOLA', 
-      desc: 'El motor financiero y de suministros. Gestiona el flujo de recursos presupuestarios, las contrataciones públicas y la infraestructura material, garantizando la sostenibilidad y el soporte operativo continuo de todo el engranaje institucional.',
-      foto: '{{ asset('assets/img/despachoadministrativo.jpg') }}',
-      subperfiles: [
-        {
-          nombre: 'LIC. JENIFER PEÑA',
-          cargo: 'Jefe de Presupuesto',
-          desc: 'Encargada de la administración, control y ejecución del presupuesto financiero asignado a la institución.',
-          foto: '{{ asset('assets/img/despachoadministrativosubperfil1.jpg') }}'
-        },
-        {
-          nombre: 'ING. BETSAIDA SUÁREZ',
-          cargo: 'Jefe de Bienes e Informática',
-          desc: 'Responsable del registro y control de los bienes institucionales, así como de la gestión y soporte tecnológico.',
-          foto: '{{ asset('assets/img/despachoadministrativosubperfil2.jpg') }}'
-        }
-      ]
-    },
-    'rrhh': { 
-      titulo: 'Dirección de Talento Humano', 
-      nombre: 'ING. LUIS JIMÉNEZ', 
-      desc: 'El núcleo de ingeniería social y desarrollo del personal. Administra el ciclo de vida de los funcionarios públicos, optimizando el rendimiento, la capacitación, el clima organizacional y el bienestar integral del capital humano que da vida a la Contraloría.',
-      foto: '{{ asset('assets/img/despachotalentohumano.jpg') }}',
-      subperfiles: []
-    },
-    'posterior': { 
-      titulo: 'Dirección de Control Posterior', 
-      nombre: 'ABG. YANNI LEAL', 
-      desc: 'La línea de fiscalización ex post. Evalúa con rigor técnico y financiero la ejecución presupuestaria de los entes públicos después de haber sido ejecutada, midiendo la legalidad, exactitud y eficacia del gasto mediante auditorías e inspecciones exhaustivas.',
-      foto: '{{ asset('assets/img/despachoposterior.jpg') }}',
-      subperfiles: [
-        {
-          nombre: 'LIC. LUSBELY VERDE',
-          cargo: 'Jefe de Actuaciones',
-          desc: 'Coordina y supervisa la ejecución de las actuaciones fiscales y auditorías programadas.',
-          foto: '{{ asset('assets/img/despachoposteriorsubperfil1.jpg') }}'
-        },
-      ]
-    }, 
-    'investigativa': { 
-      titulo: 'Dirección de Potestad Investigativa', 
-      nombre: 'ABG. JUAN TEJEA', 
-      desc: 'La instancia de instrucción y averiguación preliminar. Actúa de oficio o por indicios derivados del control posterior y la OAC para recabar evidencias, armar expedientes técnicos y configurar los elementos probatorios ante posibles irregularidades administrativas.',
-      foto: '{{ asset('assets/img/despachoinvestigativo.jpg') }}',
-      subperfiles: []
-    },
-    'responsabilidades': { 
-      titulo: 'Dirección de Determinación de Responsabilidades', 
-      nombre: 'DIR. GUSTAVO MONTES DE OCA', 
-      desc: 'El tribunal administrativo sancionatorio. Con base en los expedientes de investigación, sustancia los juicios administrativos garantizando rigurosamente el debido proceso, culminando con la emisión de declaratorias de responsabilidad, multas, reparos o inhabilitaciones según corresponda.',
-      foto: '{{ asset('assets/img/despachodeterminacionderesponsabilidades.jpg') }}',
-      subperfiles: []
-    }
-  };
+  const perfiles = @json($perfilesJs);
 
   function openProfile(id) {
     const data = perfiles[id];
@@ -1213,21 +1120,35 @@
       subContainer.innerHTML = '';
       
       if (data.subperfiles && data.subperfiles.length > 0) {
-        let subHtml = '<div class="modal-sub-profiles">';
+        const list = document.createElement('div');
+        list.className = 'modal-sub-profiles';
         data.subperfiles.forEach(sub => {
-          subHtml += `
-            <div class="modal-sub-profile-item">
-              <img src="${sub.foto}" alt="${sub.nombre}" class="modal-sub-photo">
-              <div class="modal-sub-details">
-                <div class="sub-cargo">${sub.cargo}</div>
-                <h4>${sub.nombre}</h4>
-                <p>${sub.desc}</p>
-              </div>
-            </div>
-          `;
+          const item = document.createElement('div');
+          item.className = 'modal-sub-profile-item';
+
+          const img = document.createElement('img');
+          img.src = sub.foto;
+          img.alt = sub.nombre || '';
+          img.className = 'modal-sub-photo';
+
+          const details = document.createElement('div');
+          details.className = 'modal-sub-details';
+
+          const cargo = document.createElement('div');
+          cargo.className = 'sub-cargo';
+          cargo.textContent = sub.cargo || '';
+
+          const name = document.createElement('h4');
+          name.textContent = sub.nombre || '';
+
+          const desc = document.createElement('p');
+          desc.textContent = sub.desc || '';
+
+          details.append(cargo, name, desc);
+          item.append(img, details);
+          list.appendChild(item);
         });
-        subHtml += '</div>';
-        subContainer.innerHTML = subHtml;
+        subContainer.appendChild(list);
       }
 
       const modal = document.getElementById('profileModal');

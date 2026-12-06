@@ -33,8 +33,14 @@ class ContenidoController extends Controller
 
     public function edit(string $id)
     {
+        $item = $this->buscar($id);
+        $orgTypeId = \Illuminate\Support\Facades\DB::table('cms_content_type')->where('code', 'ORG_CHART')->value('id');
+        if ($orgTypeId && (int) $item->content_type_id === (int) $orgTypeId) {
+            return redirect()->route('admin.organigrama.index');
+        }
+
         return view('admin.contenido', [
-            'item' => $this->buscar($id),
+            'item' => $item,
             'tipos' => $this->tipos(),
             'versiones' => CmsContent::versionesDe($id),
         ]);
@@ -49,6 +55,14 @@ class ContenidoController extends Controller
         abort_unless($actualizado, 404);
 
         return redirect()->route('admin.contenidos.edit', $id)->with('ok', 'Contenido actualizado.');
+    }
+
+    public function destroy(string $id)
+    {
+        abort_unless(Str::isUuid($id), 404);
+        abort_unless(CmsContent::eliminarConVersiones($id), 404);
+
+        return redirect()->route('admin.contenidos.index')->with('ok', 'Contenido eliminado.');
     }
 
     private function validar(Request $request): array

@@ -434,11 +434,23 @@ class PanelAdminTest extends TestCase
         $this->assertNotNull(DB::table('cms_content')->find($id)->unpublished_at);
         $this->get("/admin/contenidos/$id")->assertOk()->assertSee('Primera noticia');
         $this->get('/admin/contenidos/no-es-uuid')->assertNotFound();
+
+        // Quien solo lee no puede eliminar; quien puede editar en el panel también puede eliminar el contenido y sus versiones.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'read']));
+        $this->post("/admin/contenidos/$id/eliminar")->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+        $this->post("/admin/contenidos/$id/eliminar")->assertRedirect('/admin/contenidos')->assertSessionHas('ok');
+        $this->assertNull(DB::table('cms_content')->find($id));
+        $this->assertSame(0, DB::table('cms_content_version')->where('content_id', $id)->count());
     }
 
     public function test_portada_muestra_solo_contenido_publicado(): void
     {
         $u = $this->usuario();
+        $this->get('/admin/contenidos/nuevo'); // asegura tipo IMPORTANT_NOTICE si no está sembrado
         $fila = fn (string $tipo, string $titulo, string $cuerpo, bool $pub) => DB::table('cms_content')->insert([
             'content_type_id' => DB::table('cms_content_type')->where('code', $tipo)->value('id'),
             'title' => $titulo, 'body' => $cuerpo, 'published' => $pub, 'author_id' => $u->id, 'published_at' => $pub ? now() : null,
@@ -447,11 +459,13 @@ class PanelAdminTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Juramentación del nuevo Contralor'); // sin CMS: texto fijo
 
         $fila('NEWS', 'Noticia del CMS', 'Cuerpo **nuevo** <script>alert(1)</script> [web](javascript:alert(1))', true);
+        $fila('IMPORTANT_NOTICE', 'Aviso urgente', 'Texto del aviso importante', true);
         $fila('NEWS', 'Borrador secreto', 'x', false);
         $fila('MISSION', 'Misión', 'Misión desde el CMS', true);
 
         $this->get('/')->assertOk()
             ->assertSee('Noticia del CMS')->assertSee('<strong>nuevo</strong>', false)->assertDontSee('<script>alert', false)->assertDontSee('href="javascript:', false)
+            ->assertSee('Aviso urgente')->assertSee('Aviso Importante')->assertSee('#e63946', false)
             ->assertSee('Misión desde el CMS')
             ->assertDontSee('Borrador secreto')->assertDontSee('Juramentación del nuevo Contralor')
             ->assertSee('A cinco años ejerceremos'); // visión sin publicar: texto fijo
@@ -471,7 +485,41 @@ class PanelAdminTest extends TestCase
         $this->get('/')->assertSee('Texto recién editado')->assertDontSee('Misión nueva');
 
         $this->post('/admin/contenidos', ['content_type_id' => $tipo('ORG_CHART'), 'title' => 'x', 'body' => 'x'])->assertSessionHasErrors('content_type_id');
-        $this->get('/admin/contenidos/nuevo')->assertSee('Noticia institucional')->assertDontSee('Organigrama');
+        $this->get('/admin/contenidos/nuevo')->assertSee('Noticia institucional')->assertDontSee('>Organigrama</option>', false);
+    }
+
+    public function test_organigrama_se_edita_y_refleja_en_el_portal(): void
+    {
+        $this->actingAs($this->usuario([], ['CMS' => 'read']));
+        $this->get('/admin/organigrama')->assertOk()->assertSee('DESPACHO DEL CONTRALOR');
+        $this->post('/admin/organigrama', [])->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+
+        $nodos = [];
+        foreach (\App\Support\OrganigramaData::defaults() as $id => $def) {
+            $nodos[$id] = [
+                'etiqueta' => $id === 'contralor' ? 'CONTRALORÍA MUNICIPAL' : $def['etiqueta'],
+                'titulo' => $def['titulo'],
+                'nombre' => $id === 'contralor' ? 'ABG. PEDRO PÉREZ' : $def['nombre'],
+                'desc' => $id === 'contralor' ? 'Descripción institucional actualizada.' : $def['desc'],
+                'foto_actual' => $def['foto'],
+                'subperfiles' => $def['subperfiles'],
+            ];
+        }
+
+        $this->post('/admin/organigrama', ['nodos' => $nodos])->assertSessionHas('ok');
+        $this->get('/admin/contenidos')->assertOk()->assertDontSee('CONTRALORÍA MUNICIPAL');
+        $orgId = DB::table('cms_content as c')
+            ->join('cms_content_type as t', 't.id', '=', 'c.content_type_id')
+            ->where('t.code', 'ORG_CHART')->value('c.id');
+        $this->get("/admin/contenidos/$orgId")->assertRedirect('/admin/organigrama');
+        $this->get('/admin/organigrama')->assertOk()->assertSee('Cambios realizados')->assertSee('ABG. LEONEL LUCENA');
+        $this->get('/organigrama')->assertOk()
+            ->assertSee('CONTRALORÍA MUNICIPAL')
+            ->assertSee('ABG. PEDRO PÉREZ')
+            ->assertSee('Descripción institucional actualizada.');
     }
 
     public function test_modulos_separados_oac_y_admin(): void

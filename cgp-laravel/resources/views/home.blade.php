@@ -479,13 +479,17 @@
       <div class="title-underline"></div>
 
       @if ($noticias->isNotEmpty())
-      <div class="row g-4 mt-2">
+      <div class="row g-4 mt-2" id="noticiasGrid">
         @foreach ($noticias as $n)
-        <div class="col-md-4">
+        <div class="col-md-4 noticia-item">
           <div class="noticia-card h-100">
-            <div class="noticia-top"></div>
+            <div class="noticia-top" @if ($n->code === 'IMPORTANT_NOTICE') style="background:#e63946;" @endif></div>
             <div class="noticia-body">
-              <div class="noticia-fecha">{{ \Illuminate\Support\Carbon::parse($n->published_at)->locale('es')->translatedFormat('j \\d\\e F, Y') }}</div>
+              @if ($n->code === 'IMPORTANT_NOTICE')
+                <div class="noticia-fecha" style="color:#e63946;">Aviso Importante</div>
+              @else
+                <div class="noticia-fecha">{{ \Illuminate\Support\Carbon::parse($n->published_at)->locale('es')->translatedFormat('j \\d\\e F, Y') }}</div>
+              @endif
               <h5>{{ $n->title }}</h5>
               <div class="noticia-texto">{!! $n->html !!}</div>
             </div>
@@ -493,6 +497,9 @@
         </div>
         @endforeach
       </div>
+      <nav class="mt-4" aria-label="Paginación de noticias">
+        <ul class="pagination justify-content-center" id="noticiasPaginationControls"></ul>
+      </nav>
       @else
       <div class="row g-4 mt-2">
         <div class="col-md-4">
@@ -707,6 +714,41 @@
         filtrados = items.filter(i => norm(i.textContent).includes(q));
         pagina = 1;
         render();
+      });
+
+      render();
+    })();
+
+    // Paginación de noticias (3 por página)
+    (function () {
+      const items = Array.from(document.querySelectorAll('.noticia-item'));
+      const controls = document.getElementById('noticiasPaginationControls');
+      if (!items.length || !controls) return;
+      const porPagina = 3;
+      const total = Math.ceil(items.length / porPagina);
+      let pagina = 1;
+
+      function render() {
+        pagina = Math.min(Math.max(pagina, 1), Math.max(total, 1));
+        items.forEach((el, idx) => {
+          el.style.display = idx >= (pagina - 1) * porPagina && idx < pagina * porPagina ? '' : 'none';
+        });
+        controls.innerHTML = total <= 1 ? '' : [
+          `<li class="page-item ${pagina === 1 ? 'disabled' : ''}"><a class="page-link rounded-pill px-3 mx-1" href="#" data-p="${pagina - 1}">Anterior</a></li>`,
+          ...Array.from({ length: total }, (_, k) => `<li class="page-item ${pagina === k + 1 ? 'active' : ''}"><a class="page-link rounded-circle mx-1 d-flex align-items-center justify-content-center" style="width:38px;height:38px" href="#" data-p="${k + 1}">${k + 1}</a></li>`),
+          `<li class="page-item ${pagina === total ? 'disabled' : ''}"><a class="page-link rounded-pill px-3 mx-1" href="#" data-p="${pagina + 1}">Siguiente</a></li>`,
+        ].join('');
+      }
+
+      controls.addEventListener('click', e => {
+        const a = e.target.closest('a[data-p]');
+        if (!a) return;
+        e.preventDefault();
+        const target = Number(a.dataset.p);
+        if (target < 1 || target > total || target === pagina) return;
+        pagina = target;
+        render();
+        document.getElementById('noticias').scrollIntoView({ behavior: 'smooth' });
       });
 
       render();

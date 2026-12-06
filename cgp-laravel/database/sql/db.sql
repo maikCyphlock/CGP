@@ -207,8 +207,9 @@ CREATE TABLE cms_content_type (
 );
 
 INSERT INTO cms_content_type (code, name) VALUES
-    ('NEWS',        'Noticia institucional'),
-    ('MISSION',     'Misión'),
+    ('NEWS',             'Noticia institucional'),
+    ('IMPORTANT_NOTICE', 'Aviso importante'),
+    ('MISSION',          'Misión'),
     ('VISION',      'Visión'),
     ('ORG_CHART',   'Organigrama'),
     ('BULLETIN',    'Cartelera digital'),

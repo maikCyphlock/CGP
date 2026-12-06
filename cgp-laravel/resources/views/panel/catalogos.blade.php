@@ -3,7 +3,15 @@
 @section('titulo', 'Catálogos')
 
 @section('contenido')
-<p class="text-muted">Listas que alimentan el formulario público y el panel. Los registros no se borran: se desactivan, para no afectar expedientes anteriores.</p>
+<div class="card border-0 shadow-sm mb-4" style="border-left: 4px solid var(--brand) !important;">
+  <div class="card-body py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="text-uppercase fw-bold small mb-1" style="font-size:.68rem;letter-spacing:.12em;color:var(--brand);"><i class="fa-solid fa-layer-group me-1"></i> Catálogos Institucionales</div>
+      <p class="text-muted mb-0 small" style="text-align:left !important;">Listas que alimentan el formulario público y el panel. Los registros no se borran: se desactivan para no afectar expedientes anteriores.</p>
+    </div>
+    <span class="badge bg-light">{{ count($catalogos) }} {{ count($catalogos) === 1 ? 'lista' : 'listas' }}</span>
+  </div>
+</div>
 <div class="row g-3">
   @foreach ($catalogos as $slug => $c)
     <div class="col-md-6 col-xl-4">

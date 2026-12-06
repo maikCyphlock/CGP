@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\ContenidoController;
 use App\Http\Controllers\Admin\InformeController;
 use App\Http\Controllers\Admin\InicioController;
 use App\Http\Controllers\Admin\MonitoreoController;
+use App\Http\Controllers\Admin\OrganigramaController;
+use App\Support\OrganigramaData;
 use App\Http\Controllers\Oac\ExpedienteController;
 use App\Http\Controllers\Oac\FuncionarioController;
 use App\Http\Controllers\Oac\MensajesEstadoController;
@@ -32,7 +34,11 @@ Route::get('/', function () {
     $html = fn ($c) => $c ? tap($c, fn ($c) => $c->html = Str::markdown($c->body, $md)) : null;
 
     return view('home', [
-        'noticias' => $cms->get('NEWS', collect())->take(6)->map($html),
+        'noticias' => $cms->get('NEWS', collect())
+            ->concat($cms->get('IMPORTANT_NOTICE', collect()))
+            ->sortByDesc('published_at')
+            ->values()
+            ->map($html),
         'mision' => $html($cms->get('MISSION')?->first()),
         'vision' => $html($cms->get('VISION')?->first()),
     ]);
@@ -53,7 +59,15 @@ Route::get('/media/informes/{archivo}', function (string $archivo) {
 
     return Storage::response("informes/$archivo", null, ['Cache-Control' => 'public, max-age=86400']);
 })->where('archivo', '[A-Za-z0-9]{20,60}\.(pdf|jpg|jpeg|png|webp)')->name('media.informe');
-Route::view('/organigrama', 'organigrama');
+
+// Fotografías subidas para el Organigrama institucional.
+Route::get('/media/organigrama/{archivo}', function (string $archivo) {
+    abort_unless(Storage::exists("organigrama/$archivo"), 404);
+
+    return Storage::response("organigrama/$archivo", null, ['Cache-Control' => 'public, max-age=86400']);
+})->where('archivo', '[A-Za-z0-9]{20,60}\.(jpg|jpeg|png|webp)')->name('media.organigrama');
+
+Route::get('/organigrama', fn () => view('organigrama', ['nodos' => OrganigramaData::actual()]));
 
 // Dos backoffice separados, cada uno con su URL, su login y su inicio:
 //   /oac   → Oficina de Atención al Ciudadano (denuncias, quejas y reclamos)
@@ -153,8 +167,16 @@ Route::middleware(['auth', 'modulo:admin'])->prefix('admin')->name('admin.')->gr
     Route::middleware('permiso:CMS,write')->group(function () {
         Route::post('/contenidos', [ContenidoController::class, 'store'])->name('contenidos.store');
         Route::post('/contenidos/{id}', [ContenidoController::class, 'update'])->name('contenidos.update');
+        Route::post('/contenidos/{id}/eliminar', [ContenidoController::class, 'destroy'])->whereUuid('id')->name('contenidos.destroy');
         Route::post('/informes', [InformeController::class, 'store'])->name('informes.store');
     });
     Route::get('/informes', [InformeController::class, 'index'])->middleware('permiso:CMS,read')->name('informes.index');
     Route::post('/informes/{id}/eliminar', [InformeController::class, 'destroy'])->whereNumber('id')->middleware('permiso:CMS,delete')->name('informes.destroy');
+
+    // Organigrama institucional
+    Route::get('/organigrama', [OrganigramaController::class, 'index'])->middleware('permiso:CMS,read')->name('organigrama.index');
+    Route::middleware('permiso:CMS,write')->group(function () {
+        Route::post('/organigrama', [OrganigramaController::class, 'update'])->name('organigrama.update');
+        Route::post('/organigrama/restablecer', [OrganigramaController::class, 'reset'])->name('organigrama.reset');
+    });
 });
