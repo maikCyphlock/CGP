@@ -45,10 +45,10 @@ Route::get('/', function () {
 });
 
 Route::get('/denuncias', [DenunciaController::class, 'create'])->name('denuncias.create');
-Route::post('/denuncias', [DenunciaController::class, 'store'])->name('denuncias.store');
+Route::post('/denuncias', [DenunciaController::class, 'store'])->middleware('throttle:10,1')->name('denuncias.store');
 Route::get('/denuncias/estado', [DenunciaController::class, 'estado'])->middleware('throttle:30,1')->name('denuncias.estado');
-Route::post('/denuncias/{trackingCode}/confirmar-datos', [DenunciaController::class, 'confirmarDatos'])->name('denuncias.confirmar-datos');
-Route::get('/denuncias/{trackingCode}/planilla', [DenunciaController::class, 'planilla'])->name('denuncias.planilla');
+Route::post('/denuncias/{trackingCode}/confirmar-datos', [DenunciaController::class, 'confirmarDatos'])->middleware('throttle:10,1')->name('denuncias.confirmar-datos');
+Route::get('/denuncias/{trackingCode}/planilla', [DenunciaController::class, 'planilla'])->middleware('throttle:10,1')->name('denuncias.planilla');
 
 Route::get('/contraloria-escolar', fn () => view('contraloria_escolar', ['informes' => InformeController::publicos('escolar')]));
 Route::get('/gestion-comunitaria', fn () => view('gestion_comunitaria', ['informes' => InformeController::publicos('gestion')]));
@@ -140,13 +140,13 @@ Route::middleware(['auth', 'modulo:admin'])->prefix('admin')->name('admin.')->gr
     Route::middleware('permiso:USERS,read')->group(function () {
         Route::get('/usuarios', [UsuarioController::class, 'index'])->name('usuarios.index');
         Route::get('/usuarios/nuevo', [UsuarioController::class, 'create'])->middleware('permiso:USERS,write')->name('usuarios.create');
-        Route::get('/usuarios/{usuario}', [UsuarioController::class, 'show'])->name('usuarios.show');
+        Route::get('/usuarios/{usuario}', [UsuarioController::class, 'show'])->whereUuid('usuario')->name('usuarios.show');
     });
     Route::middleware('permiso:USERS,write')->group(function () {
         Route::post('/usuarios', [UsuarioController::class, 'store'])->name('usuarios.store');
-        Route::post('/usuarios/{usuario}/estado', [UsuarioController::class, 'estado'])->name('usuarios.estado');
+        Route::post('/usuarios/{usuario}/estado', [UsuarioController::class, 'estado'])->whereUuid('usuario')->name('usuarios.estado');
     });
-    Route::post('/usuarios/{usuario}/permisos', [UsuarioController::class, 'permisos'])->middleware('permiso:ACCESS,write')->name('usuarios.permisos');
+    Route::post('/usuarios/{usuario}/permisos', [UsuarioController::class, 'permisos'])->whereUuid('usuario')->middleware('permiso:ACCESS,write')->name('usuarios.permisos');
 
     // Cargos del personal (los administra quien gestiona usuarios)
     Route::middleware('permiso:USERS,read')->group(function () {
@@ -162,11 +162,11 @@ Route::middleware(['auth', 'modulo:admin'])->prefix('admin')->name('admin.')->gr
     Route::middleware('permiso:CMS,read')->group(function () {
         Route::get('/contenidos', [ContenidoController::class, 'index'])->name('contenidos.index');
         Route::get('/contenidos/nuevo', [ContenidoController::class, 'create'])->middleware('permiso:CMS,write')->name('contenidos.create');
-        Route::get('/contenidos/{id}', [ContenidoController::class, 'edit'])->name('contenidos.edit');
+        Route::get('/contenidos/{id}', [ContenidoController::class, 'edit'])->whereUuid('id')->name('contenidos.edit');
     });
     Route::middleware('permiso:CMS,write')->group(function () {
         Route::post('/contenidos', [ContenidoController::class, 'store'])->name('contenidos.store');
-        Route::post('/contenidos/{id}', [ContenidoController::class, 'update'])->name('contenidos.update');
+        Route::post('/contenidos/{id}', [ContenidoController::class, 'update'])->whereUuid('id')->name('contenidos.update');
         Route::post('/contenidos/{id}/eliminar', [ContenidoController::class, 'destroy'])->whereUuid('id')->name('contenidos.destroy');
         Route::post('/informes', [InformeController::class, 'store'])->name('informes.store');
     });

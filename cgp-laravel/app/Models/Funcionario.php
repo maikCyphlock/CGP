@@ -31,6 +31,6 @@ class Funcionario extends Model
 
     public function staffUser()
     {
-        return $this->belongsTo(StaffUser::class, 'staff_user_id');
+        return $this->belongsTo(StaffUser::class, 'staff_user_id')->withoutGlobalScopes();
     }
 }

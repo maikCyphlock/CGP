@@ -48,7 +48,7 @@ class CaseNotificacion extends Model
 
     public function usuario()
     {
-        return $this->belongsTo(StaffUser::class, 'user_id');
+        return $this->belongsTo(StaffUser::class, 'user_id')->withoutGlobalScopes();
     }
 
     /** Registra una notificación formal al ciudadano y la bitácora del expediente en una transacción. */

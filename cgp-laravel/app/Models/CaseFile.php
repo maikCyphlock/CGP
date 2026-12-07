@@ -174,7 +174,7 @@ class CaseFile extends Model
 
     public function assignedUser()
     {
-        return $this->belongsTo(StaffUser::class, 'assigned_user_id');
+        return $this->belongsTo(StaffUser::class, 'assigned_user_id')->withoutGlobalScopes();
     }
 
     public function assignedFuncionario()

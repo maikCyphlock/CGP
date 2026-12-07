@@ -22,6 +22,6 @@ class MensajeEstado extends Model
 
     public function actualizadoPor()
     {
-        return $this->belongsTo(StaffUser::class, 'actualizado_por');
+        return $this->belongsTo(StaffUser::class, 'actualizado_por')->withoutGlobalScopes();
     }
 }

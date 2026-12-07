@@ -45,7 +45,7 @@ class CaseRemision extends Model
 
     public function usuario()
     {
-        return $this->belongsTo(StaffUser::class, 'user_id');
+        return $this->belongsTo(StaffUser::class, 'user_id')->withoutGlobalScopes();
     }
 
     public function notificaciones()
