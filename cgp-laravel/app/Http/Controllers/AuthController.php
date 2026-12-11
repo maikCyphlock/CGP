@@ -72,6 +72,32 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($llave);
+
+        $rolElegido = $request->input('rol');
+        if (! in_array($rolElegido, ['admin', 'web', 'oac'], true)) {
+            $rolElegido = $this->modulo($request);
+        }
+
+        $correspondeAlRol = match ($rolElegido) {
+            'admin' => $user->puede('USERS') || $user->puede('ACCESS') || $user->puede('STATS'),
+            'web'   => $user->puede('CMS'),
+            'oac'   => $user->accede('oac'),
+        };
+
+        if (! $correspondeAlRol) {
+            $this->registrar($request, "LOGIN ROL INCORRECTO $email ($rolElegido)", $user);
+            $nombresRol = [
+                'admin' => 'Administrador del Sistema',
+                'web'   => 'Gestor de Contenido Web',
+                'oac'   => 'Gestor de Módulo de Denuncias',
+            ];
+            $mensajeRol = 'Las credenciales ingresadas no corresponden al rol seleccionado ('.($nombresRol[$rolElegido] ?? $rolElegido).'). Seleccione el perfil correcto e intente nuevamente.';
+
+            return back()
+                ->withInput($request->only('email', 'rol'))
+                ->with('login_modal_error', $mensajeRol);
+        }
+
         $user->forceFill(['failed_attempts' => 0, 'locked_until' => null, 'last_login' => now()])->save();
 
         Auth::login($user);
@@ -85,17 +111,7 @@ class AuthController extends Controller
             'client_meta' => json_encode(['ip' => $request->ip(), 'ua' => $request->userAgent(), 'modulo' => $mod]),
         ]);
 
-        // Entró bien pero no a este módulo: se le lleva al que sí tiene, o se le dice por qué no.
-        if (! $user->accede($mod)) {
-            $otro = $mod === 'oac' ? 'admin' : 'oac';
-            if ($user->accede($otro)) {
-                return redirect()->route("$otro.inicio");
-            }
-            $this->cerrar($request);
-            $this->fallar('Su cuenta no tiene acceso a ningún módulo. Solicítelo al administrador.');
-        }
-
-        if ($request->input('rol') === 'web' && $user->puede('CMS')) {
+        if ($rolElegido === 'web' && $user->puede('CMS')) {
             return redirect()->route('admin.contenidos.index');
         }
 

@@ -432,7 +432,7 @@
         <div class="form-group" style="margin-bottom: 15px;">
           <label class="form-label" style="font-weight: bold; color: #1a2340;">Código de Expediente / Solicitud</label>
           <div style="display: flex; gap: 10px;">
-            <input type="text" id="input-codigo-consulta" class="form-control mayusculas" placeholder="Ej. OAC-2026-0001" style="font-family: monospace; text-transform: uppercase;" oninput="this.value=this.value.toUpperCase()">
+            <input type="text" id="input-codigo-consulta" class="form-control mayusculas" placeholder="Ej. CMP-DAC-D-01-26-019" style="font-family: monospace; text-transform: uppercase;" oninput="this.value=this.value.toUpperCase()">
             <button class="btn-submit" style="background: #01579b; padding: 8px 20px; white-space: nowrap;" onclick="consultarEstadoTramite()">Consultar</button>
           </div>
           <span class="error-msg" id="err-codigo-consulta">Por favor ingrese un código válido.</span>
@@ -464,7 +464,7 @@
               <div class="print-val" id="res-est-remision">-</div>
             </div>
 
-            <div class="print-row" id="fila-est-observacion"><div class="print-label">Observación:</div><div class="print-val" id="res-est-observacion" style="white-space: pre-wrap;">-</div></div>
+            <div class="print-row" id="fila-est-observacion" style="display:none;"><div class="print-label">Observación:</div><div class="print-val" id="res-est-observacion" style="white-space: pre-wrap;">-</div></div>
 
             <!-- Fila Geolocalización Señalado -->
             <div class="print-row" id="fila-est-ubicacion" style="display:none;">
@@ -475,23 +475,15 @@
               </div>
             </div>
 
-            <!-- Módulo Regla de Negocio: Lapso de Anticipación para Confirmar Datos -->
+            <!-- Módulo Regla de Negocio: Confirmación de Datos y Evidencias en Sede -->
             <div id="bloque-confirmacion-denunciante" style="margin-top:16px; display:none; background:#fff; border:1px solid #bfdbfe; border-left:4px solid #2563eb; border-radius:6px; padding:14px; text-align:justify;">
               <div style="font-weight:700; color:#1e40af; font-size:0.92rem; margin-bottom:4px;" id="titulo-confirmacion-lapso">
-                Lapso de Anticipación para Confirmar Datos
+                Confirmación de Datos y Consignación de Evidencias
               </div>
-              <div style="font-size:0.86rem; color:#1e3a8a; margin-bottom:10px;" id="texto-confirmacion-lapso">
+              <div style="font-size:0.86rem; color:#1e3a8a; margin-bottom:6px;" id="texto-confirmacion-lapso">
                 —
               </div>
-              <div id="acciones-confirmacion-datos" style="display:none;">
-                <div style="margin-bottom:8px;">
-                  <textarea id="input-rectificacion-denunciante" class="form-control" rows="2" style="font-size:0.84rem;" placeholder="Si desea rectificar algún dato antes de validar la conformidad, especifíquelo aquí (opcional)..."></textarea>
-                </div>
-                <button type="button" class="btn btn-sm btn-primary" onclick="enviarConfirmacionDatos()" id="btn-confirmar-datos" style="background:#1565c0; font-weight:600;">
-                  Confirmar conformidad de mis datos
-                </button>
-              </div>
-              <div id="feedback-confirmacion-datos" style="font-size:0.84rem; font-weight:600; color:#16a34a; margin-top:8px; display:none;"></div>
+              <div id="detalle-confirmacion-funcionario" style="display:none; margin-top:8px; padding-top:8px; border-top:1px solid #e2e8f0; font-size:0.85rem; color:#0f172a;"></div>
             </div>
 
             <!-- Respuestas Institucionales de la Contraloría -->
@@ -1683,24 +1675,42 @@
           <div class="form-body" style="padding:20px 10px;">
             
             <div style="text-align:center; margin-bottom:25px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
-              <p style="font-size:0.88rem;color:#666;margin-bottom:5px; font-weight:bold;">Número de Expediente:</p>
-              <div id="nro-expediente-display" style="background:#1a2340;color:#fff;display:inline-block;padding:8px 24px;
-                        border-radius:6px;font-size:1.2rem;font-weight:700;letter-spacing:2px;font-family:monospace;">
-                OAC-2026-0001
+              <p style="font-size:0.88rem;color:#666;margin-bottom:8px; font-weight:bold;">Número de Expediente:</p>
+              <div style="position:relative; display:inline-block; max-width:100%;">
+                <div id="nro-expediente-display" style="background:#1a2340;color:#fff;display:inline-block;padding:8px 24px;
+                          border-radius:6px;font-size:1.2rem;font-weight:700;letter-spacing:2px;font-family:monospace;">
+                  CMP-DAC-D-01-26-019
+                </div>
+                <div class="aviso-codigo-flotante" style="margin-top:10px; background:#fef2f2; border:1.5px solid #dc2626; color:#dc2626; padding:7px 12px; border-radius:6px; font-size:0.8rem; font-weight:700; text-align:left; box-shadow:0 4px 12px rgba(220,38,38,0.12);">
+                  <i class="fa-solid fa-circle-exclamation me-1"></i>
+                  No pierda este código, con él puede consultar su trámite.
+                </div>
               </div>
             </div>
+            <style>
+              @media (min-width: 768px) {
+                .aviso-codigo-flotante {
+                  position: absolute;
+                  left: calc(100% + 14px);
+                  top: 50%;
+                  transform: translateY(-50%);
+                  margin-top: 0 !important;
+                  width: 245px;
+                }
+              }
+            </style>
 
-            <!-- BANNER REGLA DE NEGOCIO: DÍAS DE ANTICIPACIÓN PARA CONFIRMAR DATOS -->
+            <!-- BANNER REGLA DE NEGOCIO: 5 DÍAS HÁBILES IMPRORROGABLES -->
             <div id="banner-lapso-confirmacion-exito" style="background:#f0f7ff; border:1px solid #bfdbfe; border-left:4px solid #1d4ed8; border-radius:8px; padding:16px 20px; margin-bottom:24px; text-align:justify;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="color:#1e40af; font-size:0.96rem;">Lapso de Anticipación para Confirmación de Datos</strong>
-                <span class="badge bg-primary" id="badge-lapso-dias" style="font-size:0.82rem; padding:5px 10px;">5 Días Hábiles</span>
+                <strong style="color:#1e40af; font-size:0.96rem;">Lapso de Comparecencia para Confirmación de Datos</strong>
+                <span class="badge bg-danger" id="badge-lapso-dias" style="font-size:0.82rem; padding:5px 10px;">5 Días Hábiles Improrrogables</span>
               </div>
               <p style="font-size:0.88rem; color:#1e3a8a; margin:0 0 8px 0; text-align:justify;">
-                De acuerdo con el procedimiento de la Contraloría, se le ha otorgado un lapso de <strong><span id="lapso-dias-display">5</span> días de anticipación</strong> (hasta el <strong id="lapso-fecha-display">—</strong>) para que pueda revisar minuciosamente su planilla, verificar los datos aportados y validar o rectificar cualquier inconsistencia antes de la formalización legal de su expediente.
+                Dispone de un lapso de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> (hasta el <strong id="lapso-fecha-display">—</strong>) para presentarse en la sede de la <strong>Contraloría del Municipio Páez</strong> a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias. <strong>Lo ideal es entregar todo cuanto antes.</strong>
               </p>
               <div style="font-size:0.82rem; color:#475569;">
-                Código de seguimiento: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Podrá consultar su estatus y validar la conformidad de sus datos en la sección <em>Consultar Estado de Trámite</em>.
+                Código de expediente: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Puede consultar el estado de su trámite en la sección <em>Consultar Estado de Trámite</em>.
               </div>
             </div>
 
@@ -3210,32 +3220,44 @@
         filaUbicacion.style.display = 'none';
       }
 
-      // 2. Módulo de Regla de Negocio: Lapso de Anticipación para Confirmar Datos
+      // 2. Módulo de Regla de Negocio: Confirmación de Datos y Evidencias en Sede
       window.currentTrackingCode = r.tracking_code || codigo;
       const bloqueLapso = document.getElementById('bloque-confirmacion-denunciante');
       const titLapso = document.getElementById('titulo-confirmacion-lapso');
       const txtLapso = document.getElementById('texto-confirmacion-lapso');
-      const accLapso = document.getElementById('acciones-confirmacion-datos');
-      const fdbLapso = document.getElementById('feedback-confirmacion-datos');
-      fdbLapso.style.display = 'none';
+      const detFunc = document.getElementById('detalle-confirmacion-funcionario');
 
-      if (r.data_confirmation_deadline) {
+      if (r.confirmacion_completada || r.data_confirmation_deadline) {
         bloqueLapso.style.display = 'block';
         if (r.confirmacion_completada) {
           bloqueLapso.style.borderLeftColor = '#16a34a';
-          titLapso.innerHTML = '<span style="color:#16a34a;">✓ Conformidad de Datos Validada</span>';
-          txtLapso.innerHTML = `El denunciante revisó y validó la conformidad de sus datos registrados el <strong>${escaparHtml(r.data_confirmed_at)}</strong>.`;
-          accLapso.style.display = 'none';
-        } else if (r.confirmacion_vigente) {
-          bloqueLapso.style.borderLeftColor = '#2563eb';
-          titLapso.innerHTML = `Lapso de Anticipación para Confirmar Datos <span style="background:#dbeafe; color:#1d4ed8; font-size:0.8rem; padding:2px 8px; border-radius:4px; font-weight:600;">${r.dias_restantes_confirmacion} día(s) restante(s)</span>`;
-          txtLapso.innerHTML = `De acuerdo con la normativa de la Contraloría, dispone de un lapso hasta el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong> para revisar la información de su solicitud y confirmar su conformidad o registrar rectificaciones antes de que el expediente sea formalizado formalmente.`;
-          accLapso.style.display = 'block';
+          bloqueLapso.style.borderColor = '#bbf7d0';
+          titLapso.innerHTML = '<span style="color:#16a34a;">✓ Datos y Evidencias Confirmados en Sede</span>';
+          txtLapso.innerHTML = `La Contraloría validó la comparecencia y confirmación presencial de su expediente el <strong>${escaparHtml(r.data_confirmed_at)}</strong>.`;
+          if (detFunc) {
+            let htmlDet = '';
+            htmlDet += `<div><strong>Identidad validada:</strong> ${r.confirmacion_identidad_validada ? '<span style="color:#16a34a;font-weight:600;">Sí</span>' : 'No marcada'}</div>`;
+            if (r.confirmacion_evidencias && r.confirmacion_evidencias.length > 0) {
+              htmlDet += `<div style="margin-top:4px;"><strong>Evidencias consignadas:</strong> ${r.confirmacion_evidencias.map(ev => escaparHtml(ev)).join(', ')}</div>`;
+            }
+            if (r.confirmacion_otro) {
+              htmlDet += `<div style="margin-top:4px;"><strong>Otro:</strong> ${escaparHtml(r.confirmacion_otro)}</div>`;
+            }
+            detFunc.innerHTML = htmlDet;
+            detFunc.style.display = 'block';
+          }
+        } else if (r.lapso_vencido) {
+          bloqueLapso.style.borderLeftColor = '#dc2626';
+          bloqueLapso.style.borderColor = '#fecaca';
+          titLapso.innerHTML = '<span style="color:#dc2626;">⚠ Lapso Vencido</span>';
+          txtLapso.innerHTML = `El lapso de 5 días hábiles improrrogables venció el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong> sin confirmación presencial en sede.`;
+          if (detFunc) detFunc.style.display = 'none';
         } else {
-          bloqueLapso.style.borderLeftColor = '#64748b';
-          titLapso.innerHTML = '<span style="color:#475569;">Lapso de Anticipación Concluido</span>';
-          txtLapso.innerHTML = `El lapso inicial otorgado al denunciante concluyó el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong>. El trámite continúa en su curso legal de gestión.`;
-          accLapso.style.display = 'none';
+          bloqueLapso.style.borderLeftColor = '#2563eb';
+          bloqueLapso.style.borderColor = '#bfdbfe';
+          titLapso.innerHTML = `<span style="color:#1e40af;">Lapso de Comparecencia en Sede</span> <span style="background:#fee2e2; color:#dc2626; font-size:0.8rem; padding:2px 8px; border-radius:4px; font-weight:700;">${r.dias_restantes_confirmacion} día(s) hábil(es) restante(s)</span>`;
+          txtLapso.innerHTML = `Dispone de <strong style="color:#dc2626;">5 días hábiles improrrogables</strong> (hasta el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong>) para presentarse en la sede de la Contraloría del Municipio Páez a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias. Lo ideal es entregar todo cuanto antes.`;
+          if (detFunc) detFunc.style.display = 'none';
         }
       } else {
         bloqueLapso.style.display = 'none';
@@ -3262,45 +3284,6 @@
       }
 
       containerRes.style.display = 'block';
-    }
-
-    async function enviarConfirmacionDatos() {
-      const tracking = window.currentTrackingCode;
-      if (!tracking) return;
-      const btn = document.getElementById('btn-confirmar-datos');
-      const txtRectif = document.getElementById('input-rectificacion-denunciante').value.trim();
-      const feedback = document.getElementById('feedback-confirmacion-datos');
-
-      if (btn) btn.disabled = true;
-      feedback.style.display = 'none';
-
-      try {
-        const url = '{{ route('denuncias.confirmar-datos', ':tracking') }}'.replace(':tracking', encodeURIComponent(tracking));
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-            'Accept': 'application/json',
-          },
-          body: JSON.stringify({ observacion_rectificacion: txtRectif })
-        });
-        const j = await res.json();
-        if (res.ok) {
-          document.getElementById('acciones-confirmacion-datos').style.display = 'none';
-          document.getElementById('titulo-confirmacion-lapso').innerHTML = '<span style="color:#16a34a;">✓ Conformidad de Datos Validada</span>';
-          document.getElementById('texto-confirmacion-lapso').innerHTML = `El denunciante revisó y confirmó la conformidad de sus datos registrados el <strong>${j.data_confirmed_at || 'hoy'}</strong>.`;
-          document.getElementById('bloque-confirmacion-denunciante').style.borderLeftColor = '#16a34a';
-          feedback.textContent = j.mensaje || '¡Conformidad registrada con éxito!';
-          feedback.style.display = 'block';
-        } else {
-          if (btn) btn.disabled = false;
-          mostrarAlertaSistema('No se pudo registrar la confirmación', j.mensaje || 'No se pudo registrar la confirmación.');
-        }
-      } catch (e) {
-        if (btn) btn.disabled = false;
-        mostrarAlertaSistema('Error de conexión', 'Error al conectar con el servidor. Intente de nuevo.');
-      }
     }
 
     function mostrarAlertaSistema(titulo, mensajes, tipo = 'error') {
@@ -3878,19 +3861,36 @@
             .then(data => {
               const addr = data.address || {};
               const cCode = (addr.country_code || '').toLowerCase();
-              if (cCode && cCode !== 've') {
-                if (inputLat) inputLat.dataset.fueraDeVenezuela = '1';
+              const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+              const estadoTxt = normTxt(addr.state);
+              const zonaTxt = normTxt([addr.county, addr.municipality, addr.city, addr.town, addr.village, addr.suburb, addr.state_district].join(' '));
+              const enPaez = zonaTxt.includes('paez') || zonaTxt.includes('acarigua') || zonaTxt.includes('payara') || zonaTxt.includes('pimpinela') || zonaTxt.includes('ramon peraza');
+              const fueraDePaez = (cCode && cCode !== 've') || (estadoTxt && !estadoTxt.includes('portuguesa')) || (zonaTxt.trim() !== '' && !enPaez);
+
+              if (fueraDePaez) {
+                if (inputLat) {
+                  inputLat.dataset.fueraDeVenezuela = '1';
+                  inputLat.dataset.fueraDePaez = '1';
+                }
                 if (contenedorMapa) contenedorMapa.style.border = '2px solid #ef4444';
                 if (errMapa) {
-                  errMapa.textContent = `La ubicación seleccionada pertenece a ${addr.country || 'otro país'}. Debe seleccionar un punto dentro de Venezuela.`;
+                  errMapa.textContent = 'El trámite corresponde a la Contraloría del municipio o estado correspondiente (fuera del Municipio Páez).';
                   errMapa.classList.add('visible');
                 }
                 if (st) {
-                  st.innerHTML = `<span style="color:#dc2626; font-weight:bold;">⚠️ Ubicación fuera de Venezuela (${addr.country || 'otro país'}). Seleccione un punto nacional.</span>`;
+                  st.innerHTML = '<span style="color:#dc2626; font-weight:bold;">⚠️ Ubicación fuera del Municipio Páez. Este trámite corresponde a la Contraloría del municipio o estado correspondiente.</span>';
                 }
+                mostrarAlertaSistema(
+                  'Competencia territorial',
+                  'Tu trámite corresponde a la Contraloría del municipio o estado correspondiente. Esta Contraloría solo atiende hechos o entes ubicados dentro del Municipio Páez, Estado Portuguesa.',
+                  'warning'
+                );
                 return;
               }
-              if (inputLat) inputLat.dataset.fueraDeVenezuela = '0';
+              if (inputLat) {
+                inputLat.dataset.fueraDeVenezuela = '0';
+                inputLat.dataset.fueraDePaez = '0';
+              }
               if (contenedorMapa) contenedorMapa.style.border = '1px solid #dce3ec';
               if (errMapa) errMapa.classList.remove('visible');
 

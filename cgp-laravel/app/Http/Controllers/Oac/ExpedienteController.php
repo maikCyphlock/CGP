@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CaseFile;
 use App\Models\Funcionario;
 use App\Support\DacEstados;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,14 +30,17 @@ class ExpedienteController extends Controller
         $recibidosId = $id['RECEIVED'] ?? 0;
         $revisionIds = array_values(array_filter([
             $id['PROCESSING'] ?? null,
+            $id['VALUATION'] ?? null,
+            $id['REMITTED'] ?? null,
+            $id['DERIVED'] ?? null,
             $id['SUBSANATION'] ?? null,
             $id['REFERRED'] ?? null,
             $id['IN_REVIEW'] ?? null,
             $id['PROCESSED'] ?? null,
         ]));
         $cerradosIds = array_values(array_filter([
-            $id['ARCHIVED'] ?? null,
             $id['INVALIDATED'] ?? null,
+            $id['ARCHIVED'] ?? null,
         ]));
 
         return view('oac.inicio', [
@@ -194,10 +198,21 @@ class ExpedienteController extends Controller
         $remisiones = $expediente->remisiones;
         $respuestasCiudadano = $expediente->notificacionesCiudadanas;
 
-        $deadlineConfirmacion = $expediente->data_confirmation_deadline ? \Illuminate\Support\Carbon::parse($expediente->data_confirmation_deadline)->endOfDay() : null;
-        $diasRestantesConfirmacion = $deadlineConfirmacion ? (int) ceil(now()->diffInDays($deadlineConfirmacion, false)) : 0;
+        $deadlineConfirmacion = $expediente->data_confirmation_deadline
+            ? \Illuminate\Support\Carbon::parse($expediente->data_confirmation_deadline)->endOfDay()
+            : ($expediente->created_at ? DacEstados::sumarDiasHabiles($expediente->created_at, 5)->endOfDay() : null);
+        $diasRestantesConfirmacion = $deadlineConfirmacion ? DacEstados::diasHabilesRestantes($deadlineConfirmacion) : 0;
         $confirmacionVigente = ($deadlineConfirmacion && now()->lte($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
         $confirmacionVencida = ($deadlineConfirmacion && now()->gt($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
+
+        // Si el lapso de 5 días hábiles venció sin confirmación, marcar "Lapso vencido" y avisar al funcionario
+        if ($confirmacionVencida && empty($expediente->expired_notified_at) && in_array($actual->code, ['RECEIVED', 'PROCESSING'], true)) {
+            $expediente->update(['expired_notified_at' => now()]);
+            $expediente->registrarAccion($request->user()->id, 'NOTE', [
+                'accion' => 'LAPSO_VENCIDO',
+                'nota' => 'Lapso vencido: transcurrieron los 5 días hábiles desde el registro en línea sin que el ciudadano confirmara sus datos ni consignara recaudos en sede. Puede declarar la improcedencia desde Actuaciones.',
+            ]);
+        }
 
         $deadlineSubsanacion = $expediente->subsanation_deadline ? \Illuminate\Support\Carbon::parse($expediente->subsanation_deadline)->endOfDay() : null;
         $diasHabilesSubsanacion = $deadlineSubsanacion ? DacEstados::diasHabilesRestantes($deadlineSubsanacion) : 0;
@@ -218,22 +233,22 @@ class ExpedienteController extends Controller
         $numNotifAuto = str_pad($totalNotif + 1, 3, '0', STR_PAD_LEFT);
         $codigoNotificacion = "CMP-DAC-NOT-{$numNotifAuto}-{$anioActual}";
 
-        $casoNumRaw = preg_replace('/[^0-9]/', '', $expediente->case_number ?? '') ?: '01';
-        $casoCorrelativo = ltrim(substr($casoNumRaw, -4), '0') ?: '01';
-        $codigoExpedienteFisico = "CMP-DAC-D-{$casoCorrelativo}-" . date('y');
+        $codigoExpedienteFisico = $expediente->case_number;
 
         return view('oac.expediente', [
             'e' => $expediente,
             'c' => $expediente->citizen,
             'actual' => $actual,
             'opciones' => collect(self::TRANSICIONES[$actual->code] ?? [])
-                ->reject(fn ($code) => $code === 'REFERRED' && ! $request->user()->puede('CLASSIFY', 'write'))
+                ->reject(fn ($code) => in_array($code, ['REMITTED', 'DERIVED', 'REFERRED'], true) && ! $request->user()->puede('CLASSIFY', 'write'))
                 ->mapWithKeys(fn ($code) => [$code => self::ACCIONES[$code]]),
             'puedeEscribir' => $request->user()->puede('CASES', 'write'),
             'puedeClasificar' => $request->user()->puede('CLASSIFY', 'write') && ! $actual->is_terminal,
             'puedeDerivar' => $request->user()->puede('CLASSIFY', 'write'),
             'puedeCatalogos' => $request->user()->puede('CATALOGS'),
             'causalesImprocedencia' => DacEstados::CAUSALES_IMPROCEDENCIA,
+            'entesRemision' => DacEstados::ENTES_REMISION,
+            'evidenciasLabels' => CaseFile::EVIDENCIAS_LABELS,
             'irregularidades' => DB::table('irregularity_type')->where('active', true)->orderBy('name')->get(),
             'irregularidad' => DB::table('irregularity_type')->where('id', $expediente->irregularity_type_id)->value('name'),
             'unidades' => $oficinas,
@@ -295,14 +310,33 @@ class ExpedienteController extends Controller
             'desde' => 'required|string',
             'estatus' => ['nullable', Rule::in(array_keys(self::ACCIONES))],
             'nota' => 'required|string|min:5|max:2000',
-            'referral_unit_id' => 'exclude_unless:estatus,REFERRED|required|integer|exists:referral_unit,id',
-            'referral_letter_url' => 'exclude_unless:estatus,REFERRED|nullable|url:http,https|max:300',
-            'subsanation_days' => 'nullable|integer|min:1|max:30',
-            'subsanation_missing_docs' => 'nullable|string|max:1000',
+            // Remitido (direcciones internas + asignar/reasignar responsable)
+            'referral_unit_id' => 'nullable|integer|exists:referral_unit,id',
+            'referral_letter_url' => 'nullable|url:http,https|max:300',
+            'assigned_area' => 'nullable|string|max:160',
+            'assigned_cargo' => 'nullable|string|max:160',
+            'assigned_figura' => 'nullable|string|max:160',
+            'assigned_funcionario_id' => 'nullable|integer|exists:funcionarios,id',
+            'assigned_funcionario_nombre' => 'nullable|string|max:160',
+            'assignment_notes' => 'nullable|string|max:1000',
+            // Derivado (ámbito competente)
+            'deriv_dest_type' => 'nullable|string|max:160',
+            'deriv_unit' => 'nullable|string|max:160',
+            'deriv_external_entity' => 'nullable|string|max:200',
+            'deriv_office_number' => 'nullable|string|max:100',
+            'deriv_office_date' => 'nullable|date',
+            'deriv_fundamento' => 'nullable|string|max:2000',
+            // Valoración e Informe de Valoración
+            'documentacion_completa' => 'nullable|boolean',
+            'generar_informe_valoracion' => 'nullable|boolean',
+            'informe_valoracion' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            // Improcedente
             'closure_auto_number' => 'nullable|string|max:100',
             'closure_auto_date' => 'nullable|date',
             'closure_auto_url' => 'nullable|url:http,https|max:500',
             'closure_reason' => 'nullable|string|max:200',
+            'improcedencia_otro_motivo' => 'nullable|string|max:500',
+            'notificar_improcedencia' => 'nullable|boolean',
             'dac_approved' => 'nullable|boolean',
             'dac_approved_by' => 'nullable|string|max:160',
             'comptroller_approved' => 'nullable|boolean',
@@ -313,14 +347,50 @@ class ExpedienteController extends Controller
             'nota.required' => 'Escriba una observación.',
             'nota.min' => 'La observación debe tener al menos 5 caracteres.',
             'nota.max' => 'La observación no puede superar 2000 caracteres.',
-            'referral_unit_id.required' => 'Seleccione la unidad a la que se deriva.',
             'estatus.in' => 'La acción seleccionada no es válida.',
+            'informe_valoracion.mimes' => 'El Informe de Valoración debe ser un archivo PDF o Word.',
+            'informe_valoracion.max' => 'El Informe de Valoración no puede superar 10 MB.',
         ]);
         $user = $request->user();
 
-        if (($d['estatus'] ?? null) === 'REFERRED' && ! $user->puede('CLASSIFY', 'write')) {
+        if (in_array($d['estatus'] ?? null, ['REMITTED', 'DERIVED', 'REFERRED'], true) && ! $user->puede('CLASSIFY', 'write')) {
             abort(403);
         }
+
+        if (($d['estatus'] ?? null) === 'INVALIDATED' && ($d['closure_reason'] ?? null) === 'Otro motivo' && trim((string) ($d['improcedencia_otro_motivo'] ?? '')) === '') {
+            return back()->withErrors(['improcedencia_otro_motivo' => 'Especifique el motivo de la improcedencia cuando selecciona "Otro motivo".'])->withInput();
+        }
+
+        // Adjuntar o generar Informe de Valoración desde Actuaciones
+        if ($request->hasFile('informe_valoracion')) {
+            $archivo = $request->file('informe_valoracion');
+            $d['valuation_report_path'] = $archivo->store("informes_valoracion/{$expediente->id}");
+            $d['valuation_report_name'] = $archivo->getClientOriginalName();
+        } elseif ($request->boolean('generar_informe_valoracion')) {
+            $expediente->loadMissing(['citizen', 'claimType']);
+            $pdf = Pdf::loadView('pdf.informe_valoracion', [
+                'e' => $expediente,
+                'nota' => $d['nota'],
+                'usuario' => $user,
+            ])->setPaper('letter');
+            $ruta = "informes_valoracion/{$expediente->id}/informe-valoracion-{$expediente->case_number}.pdf";
+            Storage::put($ruta, $pdf->output());
+            $d['valuation_report_path'] = $ruta;
+            $d['valuation_report_name'] = "Informe-Valoracion-{$expediente->case_number}.pdf";
+        }
+
+        if (! empty($d['assigned_funcionario_id'])) {
+            $func = Funcionario::find($d['assigned_funcionario_id']);
+            if ($func) {
+                $d['assigned_area'] = $d['assigned_area'] ?: $func->area_direccion;
+                $d['assigned_cargo'] = $d['assigned_cargo'] ?: $func->cargo;
+                $d['assigned_figura'] = $d['assigned_figura'] ?: $func->figura;
+                $d['assigned_funcionario_nombre'] = $func->nombre_completo;
+            }
+        }
+
+        $d['documentacion_completa'] = $request->boolean('documentacion_completa');
+        $d['notificar_improcedencia'] = $request->boolean('notificar_improcedencia');
 
         $mensaje = $expediente->cambiarEstado(
             $d,
@@ -331,8 +401,33 @@ class ExpedienteController extends Controller
         );
 
         return isset($mensaje['error'])
-            ? back()->withErrors(['estatus' => $mensaje['error']])
+            ? back()->withErrors(['estatus' => $mensaje['error']])->withInput()
             : redirect()->route('oac.expedientes.show', $expediente)->with('ok', $mensaje['ok']);
+    }
+
+    /** Botón "Confirmación de datos": valida identidad, evidencias consignadas y campo "Otro". */
+    public function confirmarDatos(Request $request, CaseFile $expediente)
+    {
+        $d = $request->validate([
+            'identidad_validada' => 'nullable|boolean',
+            'evidencias' => 'nullable|array',
+            'evidencias.*' => ['string', Rule::in(array_keys(CaseFile::EVIDENCIAS_LABELS))],
+            'otro_texto' => 'nullable|string|max:1000',
+        ]);
+
+        $d['identidad_validada'] = $request->boolean('identidad_validada');
+        $expediente->confirmarDatosPanel($d, $request->user());
+
+        return redirect()->route('oac.expedientes.show', $expediente)
+            ->with('ok', 'Confirmación presencial de datos y evidencias registrada. Ya se refleja en Consultar Trámite.');
+    }
+
+    /** Descarga o visualiza el Informe de Valoración adjunto o generado en el expediente. */
+    public function informeValoracion(CaseFile $expediente)
+    {
+        abort_unless($expediente->valuation_report_path && Storage::exists($expediente->valuation_report_path), 404);
+
+        return Storage::response($expediente->valuation_report_path, $expediente->valuation_report_name ?? 'informe-valoracion.pdf');
     }
 
     /** Registra la consignación de recaudos físicos y número de expediente físico. */

@@ -29,12 +29,12 @@
   <aside class="sidebar" id="appSidebar">
     <div class="sidebar-header">
       <img src="{{ asset('assets/img/logonuevo.jpeg') }}" alt="">
-      <span>Portal Web CMP</span>
+      <span>{{ $u->puede('CMS') ? 'Portal Web CMP' : 'Administración CMP' }}</span>
       <button class="btn-close-sidebar ms-auto d-lg-none" onclick="toggleSidebar()" aria-label="Cerrar menú"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
     <ul class="sidebar-menu">
-      <li class="menu-category">Gestión Web</li>
+      <li class="menu-category">{{ $u->puede('CMS') ? 'Gestión Web' : 'Panel de Control' }}</li>
       <li><a href="{{ route('admin.inicio') }}" class="{{ request()->routeIs('admin.inicio') ? 'active' : '' }}"><i class="fa-solid fa-chart-pie"></i> Inicio</a></li>
       @if ($u->puede('CMS'))
         <li><a href="{{ route('admin.contenidos.index') }}" class="{{ request()->routeIs('admin.contenidos.*') ? 'active' : '' }}"><i class="fa-solid fa-newspaper"></i> Noticias y contenido</a></li>

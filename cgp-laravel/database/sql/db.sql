@@ -352,8 +352,8 @@ COMMENT ON TABLE annual_sequence IS
 CREATE TABLE case_file (
     id                  UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    -- Código institucional: OAC-2026-00001 (generado por trigger)
-    case_number         VARCHAR(20)  NOT NULL UNIQUE,
+    -- Código institucional: CMP-DAC-D-01-26-001 (generado por trigger)
+    case_number         VARCHAR(30)  NOT NULL UNIQUE,
 
     -- Token público para consulta ciudadana — opaco, no secuencial
     tracking_code       VARCHAR(36)  NOT NULL UNIQUE DEFAULT gen_random_uuid()::TEXT,
@@ -653,19 +653,33 @@ CREATE TABLE cms_content_version (
 -- FUNCIONES Y TRIGGERS
 -- =============================================================================
 
--- F1: Generar case_number = OAC-AÑO-NNNNN con serialización concurrente
+-- F1: Generar case_number = CMP-DAC-{D|Q|R|P}-01-AA-CCC con serialización concurrente
 CREATE OR REPLACE FUNCTION fn_generate_case_number()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 DECLARE
-    v_year  SMALLINT := EXTRACT(YEAR FROM now())::SMALLINT;
-    v_seq   INT;
+    v_year      SMALLINT := EXTRACT(YEAR FROM now())::SMALLINT;
+    v_yy        TEXT := RIGHT(EXTRACT(YEAR FROM now())::TEXT, 2);
+    v_seq       INT;
+    v_tipo_code TEXT;
+    v_letra     TEXT := 'D';
 BEGIN
+    SELECT code INTO v_tipo_code FROM claim_type WHERE id = NEW.claim_type_id;
+    v_letra := CASE v_tipo_code
+        WHEN 'COMPLAINT'  THEN 'D'
+        WHEN 'GRIEVANCE'  THEN 'Q'
+        WHEN 'CLAIM'      THEN 'R'
+        WHEN 'PETITION'   THEN 'P'
+        WHEN 'SUGGESTION' THEN 'S'
+        ELSE 'D'
+    END;
+
     INSERT INTO annual_sequence (year, last_number) VALUES (v_year, 1)
     ON CONFLICT (year) DO UPDATE
         SET last_number = annual_sequence.last_number + 1
     RETURNING last_number INTO v_seq;
 
-    NEW.case_number := 'OAC-' || v_year || '-' || LPAD(v_seq::TEXT, 5, '0');
+    NEW.case_number := 'CMP-DAC-' || v_letra || '-01-' || v_yy || '-' || LPAD(v_seq::TEXT, 3, '0');
+    NEW.tracking_code := NEW.case_number;
     RETURN NEW;
 END;
 $$;

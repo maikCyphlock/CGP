@@ -1744,9 +1744,6 @@ var EVIDENCIAS_ITEMS = [
       nota: 'Formatos de video comunes (MP4, AVI, MOV, MKV, WEBM). Máximo 10 MB por archivo. <strong>Solo se permiten archivos de video.</strong>' },
     { valor: 'grabacion_voz', etiqueta: 'Grabación de voz', opcional: true, tipo: 'audio',
       nota: 'Formatos de audio (MP3, WAV, OGG, M4A, AAC). Máximo 10 MB por archivo. <strong>Solo se permiten archivos de audio.</strong>' },
-    { valor: 'testimonio_escrito', etiqueta: 'Testimonio escrito con firma y huella', opcional: true, tipo: 'imagen',
-      nota: 'Documento firmado y con huella dactilar del declarante, escaneado o fotografiado. <strong>Formatos admitidos: PDF, PNG, JPG.</strong>',
-      ejemplo: 'testimonio' },
     { valor: 'otros_docs', etiqueta: 'Otros documentos', opcional: true, tipo: 'general',
       nota: 'Cualquier otro anexo que respalde su trámite (PDF, Word, imagen, video o audio).' }
 ];
@@ -2228,10 +2225,10 @@ function enviarSolicitud() {
     // denuncias futuras contra el mismo señalado (por R.I.F.).
     guardarSenaladosEnPadron();
 
-    // Generar número de expediente único (formato: OAC-AÑO-XXXX)
-    var anio = new Date().getFullYear();
-    var correlativo = String(Math.floor(Math.random() * 9000) + 1000);
-    var nroExpediente = 'OAC-' + anio + '-' + correlativo;
+    // Generar número de expediente único (formato del manual: CMP-DAC-D-01-AA-CCC)
+    var anio = String(new Date().getFullYear()).slice(-2);
+    var correlativo = String(Math.floor(Math.random() * 900) + 100);
+    var nroExpediente = 'CMP-DAC-D-01-' + anio + '-' + correlativo;
 
     // Mostrar en pantalla de confirmación
     document.getElementById('nro-expediente-display').textContent = nroExpediente;

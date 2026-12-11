@@ -319,7 +319,18 @@
     </button>
     <div class="collapse show" id="collapseAvisoAnticipacion">
       <div class="aviso-contenido">
-        El denunciante revisó y confirmó sus datos el {{ $fecha($e->data_confirmed_at) }}.
+        <div>Confirmación presencial registrada el {{ $fecha($e->data_confirmed_at) }}.
+          @if ($e->data_confirmation_identity_valid) <span class="badge bg-success ms-1">Identidad validada</span> @endif
+        </div>
+        @if (!empty($e->data_confirmation_evidences))
+          <div class="small text-muted mt-1">
+            <strong>Evidencias consignadas:</strong>
+            {{ collect($e->data_confirmation_evidences)->map(fn($k) => $evidenciasLabels[$k] ?? $k)->implode(', ') }}
+          </div>
+        @endif
+        @if (!empty($e->data_confirmation_other))
+          <div class="small text-muted mt-1"><strong>Otro:</strong> {{ $e->data_confirmation_other }}</div>
+        @endif
       </div>
     </div>
   </div>
@@ -327,8 +338,8 @@
   <div class="aviso-institucional aviso-azul mb-3">
     <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <strong>Lapso de anticipación activo:</strong>
-        <span class="badge-institucional-azul">Lapso activo ({{ $diasRestantesConfirmacion }} d)</span>
+        <strong>Contador informativo (5 días hábiles):</strong>
+        <span class="badge-institucional-azul">{{ $diasRestantesConfirmacion }} día(s) hábil(es) restante(s)</span>
       </div>
       <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
         <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
@@ -339,38 +350,42 @@
     </button>
     <div class="collapse show" id="collapseAvisoAnticipacion">
       <div class="aviso-contenido">
-        <div>El denunciante dispone de {{ $diasRestantesConfirmacion }} día(s) (hasta el {{ $fechaCorta($e->data_confirmation_deadline) }}) para revisar, validar o rectificar sus datos antes de la formalización del expediente.</div>
+        <div>Contador informativo desde el registro en línea: quedan <strong>{{ $diasRestantesConfirmacion }} día(s) hábil(es)</strong> (vence el {{ $fechaCorta($e->data_confirmation_deadline) }}). Este contador solo informa y no bloquea ninguna actuación.</div>
         @if ($puedeEscribir)
           <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <span class="small text-muted">¿El ciudadano ya se presentó a verificar sus datos o consignar recaudos?</span>
-            <form method="POST" action="{{ route('oac.expedientes.validarComparecencia', $e) }}" class="m-0">
-              @csrf
-              <button type="submit" class="btn btn-sm btn-cgp fw-bold py-1 px-3" onclick="return confirm('¿Confirmar que el ciudadano se presentó en sede, validó la conformidad de sus datos y entregó los documentos?');">
-                Marcar comparecencia y entrega de documentos
-              </button>
-            </form>
+            <span class="small text-muted">¿El ciudadano se presentó en sede a confirmar sus datos y consignar evidencias?</span>
+            <button type="button" class="btn btn-sm btn-cgp fw-bold py-1 px-3" data-bs-toggle="modal" data-bs-target="#modalConfirmacionDatos">
+              Confirmación de datos
+            </button>
           </div>
         @endif
       </div>
     </div>
   </div>
 @elseif ($confirmacionVencida)
-  <div class="aviso-institucional aviso-gris mb-3">
+  <div class="aviso-institucional mb-3" style="background:#fef2f2; border:1px solid #fecaca; border-left:4px solid #dc2626;">
     <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <strong>Lapso de anticipación</strong>
-        <span class="badge-institucional-gris">Lapso concluido</span>
+        <strong class="text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i> Lapso vencido</strong>
+        <span class="badge bg-danger">Venció el {{ $fechaCorta($e->data_confirmation_deadline) }}</span>
       </div>
       <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
         <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
-        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(100,116,139,0.1);">
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(220,38,38,0.1);">
           <i class="fa-solid fa-chevron-up aviso-chevron"></i>
         </span>
       </div>
     </button>
     <div class="collapse show" id="collapseAvisoAnticipacion">
-      <div class="aviso-contenido">
-        Concluyó el {{ $fechaCorta($e->data_confirmation_deadline) }}. Expediente procedente para formalización administrativa.
+      <div class="aviso-contenido text-danger-emphasis">
+        <div><strong>Aviso al funcionario:</strong> Transcurrieron los 5 días hábiles sin confirmación presencial de datos ni consignación de recaudos. Puede declarar la <strong>Improcedencia</strong> desde <strong>Historial y Actuaciones</strong> (notificando al Contralor y al denunciante).</div>
+        @if ($puedeEscribir)
+          <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-end gap-2">
+            <button type="button" class="btn btn-sm btn-outline-dark fw-bold py-1 px-3" data-bs-toggle="modal" data-bs-target="#modalConfirmacionDatos">
+              Confirmación de datos
+            </button>
+          </div>
+        @endif
       </div>
     </div>
   </div>
@@ -439,9 +454,11 @@
   <span class="text-muted small fw-semibold align-self-center me-1 d-none d-sm-inline">Sección:</span>
   <button type="button" data-target="seccion-historial" class="btn-accion {{ $seccionActiva === 'seccion-historial' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-historial' ? 'true' : 'false' }}">Historial y Actuaciones</button>
   <button type="button" data-target="seccion-expediente" class="btn-accion {{ $seccionActiva === 'seccion-expediente' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-expediente' ? 'true' : 'false' }}">Expediente</button>
-  <button type="button" data-target="seccion-valoracion-asignacion" class="btn-accion {{ $seccionActiva === 'seccion-valoracion-asignacion' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-valoracion-asignacion' ? 'true' : 'false' }}">Valoración y Asignación</button>
   @if ($puedeEscribir)
-  <button type="button" data-target="seccion-remision-notificacion" class="btn-accion {{ $seccionActiva === 'seccion-remision-notificacion' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-remision-notificacion' ? 'true' : 'false' }}">Remisión y Notificación</button>
+    <button type="button" data-target="seccion-remision-notificacion" class="btn-accion {{ $seccionActiva === 'seccion-remision-notificacion' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-remision-notificacion' ? 'true' : 'false' }}">Notificación</button>
+    <button type="button" class="btn btn-sm btn-outline-primary fw-semibold ms-auto" data-bs-toggle="modal" data-bs-target="#modalConfirmacionDatos">
+      <i class="fa-solid fa-user-check me-1"></i> Confirmación de datos
+    </button>
   @endif
 </div>
 
@@ -481,7 +498,7 @@
               <button type="button" class="btn-close flex-shrink-0" data-bs-toggle="collapse" data-bs-target="#collapseRegistrarActuacion" aria-label="Cerrar"></button>
             </div>
 
-            <form method="POST" action="{{ route('oac.expedientes.actuar', $e) }}" class="bg-white p-3 rounded border">
+            <form method="POST" action="{{ route('oac.expedientes.actuar', $e) }}" enctype="multipart/form-data" class="bg-white p-3 rounded border">
               @csrf
               <input type="hidden" name="_seccion_activa" value="seccion-historial">
               <input type="hidden" name="desde" value="{{ $actual->code }}">
@@ -499,42 +516,136 @@
                   @error('estatus') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
 
-                <div id="bloque-unidad" class="col-12 col-md-6 min-w-0" hidden>
-                  <label class="form-label-sm">Dirección / Unidad a la que se remite <span class="req">*</span></label>
-                  <select name="referral_unit_id" class="form-select form-select-sm @error('referral_unit_id') is-invalid @enderror">
-                    <option value="">Seleccione…</option>
-                    @foreach ($unidades as $un)
-                      <option value="{{ $un->id }}" @selected(old('referral_unit_id') == $un->id)>{{ $un->name }}</option>
-                    @endforeach
-                  </select>
-                  @error('referral_unit_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-
-                <div id="bloque-oficio" class="col-12 min-w-0" hidden>
-                  <label class="form-label-sm">Enlace al oficio de remisión <span class="text-muted">(opcional)</span></label>
-                  <input type="url" name="referral_letter_url" class="form-control form-control-sm @error('referral_letter_url') is-invalid @enderror" maxlength="300" placeholder="https://…" value="{{ old('referral_letter_url') }}">
-                  @error('referral_letter_url') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-
-                <div id="bloque-subsanacion" class="col-12 min-w-0" hidden>
+                {{-- Bloque En valoración + Informe de Valoración --}}
+                <div id="bloque-valoracion" class="col-12 min-w-0" hidden>
                   <div class="p-3 rounded border bg-light">
-                    <div class="fw-semibold small text-primary mb-2">Parámetros de Subsanación (Oficio Circular N° 01-00-499)</div>
-                    <div class="row g-2">
-                      <div class="col-12 col-md-4 min-w-0">
-                        <label class="form-label-sm" for="subsanation_days_act">Días hábiles otorgados</label>
-                        <input type="number" name="subsanation_days" id="subsanation_days_act" class="form-control form-control-sm" min="1" max="30" value="{{ old('subsanation_days', 5) }}">
+                    <div class="fw-semibold small text-primary mb-2">Valoración del Expediente e Informe de Valoración</div>
+                    <div class="alert alert-info py-2 px-3 small mb-2">
+                      <strong>Regla del sistema:</strong> No se valora si falta documentación. Confirme que los recaudos están completos.
+                    </div>
+                    <div class="form-check mb-2">
+                      <input class="form-check-input" type="checkbox" name="documentacion_completa" id="documentacion_completa" value="1" @checked(old('documentacion_completa', $e->physical_docs_submitted))>
+                      <label class="form-check-label small fw-semibold" for="documentacion_completa">
+                        Confirmo que la documentación está completa para proceder a la valoración
+                      </label>
+                    </div>
+                    <div class="row g-2 align-items-end">
+                      <div class="col-12 col-md-6">
+                        <div class="form-check">
+                          <input class="form-check-input" type="checkbox" name="generar_informe_valoracion" id="generar_informe_valoracion" value="1" @checked(old('generar_informe_valoracion'))>
+                          <label class="form-check-label small fw-semibold" for="generar_informe_valoracion">
+                            Generar Informe de Valoración (PDF automático)
+                          </label>
+                        </div>
                       </div>
-                      <div class="col-12 col-md-8 min-w-0">
-                        <label class="form-label-sm" for="subsanation_missing_docs">Recaudos o requisitos faltantes <span class="text-muted">(opcional)</span></label>
-                        <input type="text" name="subsanation_missing_docs" id="subsanation_missing_docs" class="form-control form-control-sm" maxlength="1000" placeholder="Ej. Copia legible de C.I., carta firmada con huella…" value="{{ old('subsanation_missing_docs', $e->subsanation_missing_docs) }}">
+                      <div class="col-12 col-md-6">
+                        <label class="form-label-sm" for="informe_valoracion_file">O adjuntar Informe de Valoración (PDF / Word)</label>
+                        <input type="file" name="informe_valoracion" id="informe_valoracion_file" class="form-control form-control-sm @error('informe_valoracion') is-invalid @enderror" accept=".pdf,.doc,.docx">
+                        @error('informe_valoracion') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                      </div>
+                    </div>
+                    @if ($e->valuation_report_path)
+                      <div class="mt-2 small">
+                        <a href="{{ route('oac.expedientes.informeValoracion', $e) }}" target="_blank" class="btn btn-xs btn-outline-primary py-0 px-2">
+                          <i class="fa-solid fa-file-pdf me-1"></i> Ver Informe de Valoración adjunto ({{ $e->valuation_report_name }})
+                        </a>
+                      </div>
+                    @endif
+                  </div>
+                </div>
+
+                {{-- Bloque Remitido (direcciones internas + asignar / reasignar responsable en cascada) --}}
+                <div id="bloque-remitido" class="col-12 min-w-0" hidden>
+                  <div class="p-3 rounded border bg-light">
+                    <div class="fw-semibold small text-primary mb-2">Remisión Interna y Asignación / Reasignación de Responsable</div>
+                    <div class="row g-2">
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_assigned_area">1. Área / Dirección</label>
+                        <select name="assigned_area" id="act_assigned_area" class="form-select form-select-sm">
+                          <option value="">Seleccione área…</option>
+                          @foreach ($areasFuncionarios as $areaF)
+                            <option value="{{ $areaF }}" @selected(old('assigned_area', $e->assigned_area) === $areaF)>{{ $areaF }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_assigned_cargo">2. Cargo</label>
+                        <select name="assigned_cargo" id="act_assigned_cargo" class="form-select form-select-sm">
+                          <option value="">Seleccione cargo…</option>
+                          @foreach ($cargosFuncionarios as $cargoF)
+                            <option value="{{ $cargoF }}" @selected(old('assigned_cargo', $e->assigned_cargo) === $cargoF)>{{ $cargoF }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_assigned_figura">3. Figura</label>
+                        <select name="assigned_figura" id="act_assigned_figura" class="form-select form-select-sm">
+                          <option value="">Seleccione figura…</option>
+                          @foreach ($figurasFuncionarios as $figF)
+                            <option value="{{ $figF }}" @selected(old('assigned_figura', $e->assigned_figura) === $figF)>{{ $figF }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_assigned_funcionario_id">4. Funcionario responsable</label>
+                        <select name="assigned_funcionario_id" id="act_assigned_funcionario_id" class="form-select form-select-sm">
+                          <option value="">Seleccione funcionario…</option>
+                          @foreach ($funcionarios as $func)
+                            <option value="{{ $func->id }}" @selected(old('assigned_funcionario_id', $e->assigned_funcionario_id) == $func->id)>{{ $func->nombre_completo }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm">Unidad de remisión (opcional)</label>
+                        <select name="referral_unit_id" class="form-select form-select-sm @error('referral_unit_id') is-invalid @enderror">
+                          <option value="">Seleccione…</option>
+                          @foreach ($unidades as $un)
+                            <option value="{{ $un->id }}" @selected(old('referral_unit_id', $e->referral_unit_id) == $un->id)>{{ $un->name }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm">Enlace al oficio de remisión <span class="text-muted">(opcional)</span></label>
+                        <input type="url" name="referral_letter_url" class="form-control form-control-sm @error('referral_letter_url') is-invalid @enderror" maxlength="300" placeholder="https://…" value="{{ old('referral_letter_url') }}">
                       </div>
                     </div>
                   </div>
                 </div>
 
+                {{-- Bloque Derivado (ámbito competente) --}}
+                <div id="bloque-derivado" class="col-12 min-w-0" hidden>
+                  <div class="p-3 rounded border bg-light">
+                    <div class="fw-semibold small text-primary mb-2">Derivación al Ámbito Competente</div>
+                    <div class="row g-2">
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_deriv_dest_type">Ámbito competente <span class="req">*</span></label>
+                        <select name="deriv_dest_type" id="act_deriv_dest_type" class="form-select form-select-sm">
+                          <option value="">Seleccione ámbito…</option>
+                          @foreach ($entesRemision as $enteR)
+                            <option value="{{ $enteR }}" @selected(old('deriv_dest_type', $e->deriv_dest_type) === $enteR)>{{ $enteR }}</option>
+                          @endforeach
+                        </select>
+                      </div>
+                      <div id="bloque-act-deriv-ente-externo" class="col-12 col-md-6 min-w-0" hidden>
+                        <label class="form-label-sm" for="act_deriv_external_entity">Órgano / Ente específico (si aplica) <span class="req">*</span></label>
+                        <input type="text" name="deriv_external_entity" id="act_deriv_external_entity" class="form-control form-control-sm" maxlength="200" placeholder="Nombre del órgano o ente competente…" value="{{ old('deriv_external_entity', $e->deriv_external_entity) }}">
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_deriv_office_number">N° de Oficio de Derivación</label>
+                        <input type="text" name="deriv_office_number" id="act_deriv_office_number" class="form-control form-control-sm" maxlength="100" value="{{ old('deriv_office_number', $e->deriv_office_number ?: $codigoOficioRemision) }}">
+                      </div>
+                      <div class="col-12 col-md-6 min-w-0">
+                        <label class="form-label-sm" for="act_deriv_office_date">Fecha de Derivación</label>
+                        <input type="date" name="deriv_office_date" id="act_deriv_office_date" class="form-control form-control-sm" max="{{ now()->format('Y-m-d') }}" value="{{ old('deriv_office_date', now()->format('Y-m-d')) }}">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {{-- Bloque Improcedente --}}
                 <div id="bloque-aviso-cierre" class="col-12 min-w-0" hidden>
                   <div class="alert alert-warning py-2 px-3 mb-2 small texto-ajustable">
-                    <strong>Cierre / Archivo o Improcedencia:</strong> debe quedar motivado por escrito. Para <em>Cerrado / archivado</em> registre el Auto de Cierre, Visto Bueno de la DAC y aprobación del Contralor(a) Municipal.
+                    <strong>Declaratoria de Improcedencia:</strong> debe quedar motivada por escrito. Se notificará al Contralor(a) Municipal y al denunciante.
                   </div>
                   <div class="p-3 rounded border bg-light">
                     <div class="row g-2">
@@ -554,8 +665,8 @@
                         <input type="url" name="closure_auto_url" id="closure_auto_url" class="form-control form-control-sm @error('closure_auto_url') is-invalid @enderror" maxlength="500" placeholder="https://…" value="{{ old('closure_auto_url', $e->closure_auto_url) }}">
                         @error('closure_auto_url') <div class="invalid-feedback">{{ $message }}</div> @enderror
                       </div>
-                      <div id="bloque-causal-improcedencia" class="col-12 min-w-0" hidden>
-                        <label class="form-label-sm" for="closure_reason">Causal de improcedencia / inadmisión</label>
+                      <div id="bloque-causal-improcedencia" class="col-12 min-w-0">
+                        <label class="form-label-sm" for="closure_reason">Causal de improcedencia</label>
                         <select name="closure_reason" id="closure_reason" class="form-select form-select-sm">
                           <option value="">Seleccione causal…</option>
                           @foreach ($causalesImprocedencia ?? [] as $causal)
@@ -563,51 +674,33 @@
                           @endforeach
                         </select>
                       </div>
-                      <div id="bloque-aprobacion-cierre" class="col-12 min-w-0" hidden>
-                        <div class="row g-2 mt-1">
-                          <div class="col-12 col-md-6 min-w-0">
-                            <div class="form-check">
-                              <input class="form-check-input" type="checkbox" name="dac_approved" id="dac_approved" value="1" @checked(old('dac_approved', $e->dac_approved))>
-                              <label class="form-check-label small fw-semibold" for="dac_approved">Cuenta con Visto Bueno de la DAC</label>
-                            </div>
-                            <input type="text" name="dac_approved_by" class="form-control form-control-sm mt-1" maxlength="160" placeholder="Responsable DAC (ej. Director/a DAC)" value="{{ old('dac_approved_by', $e->dac_approved_by) }}">
-                          </div>
-                          <div class="col-12 col-md-6 min-w-0">
-                            <div class="form-check">
-                              <input class="form-check-input" type="checkbox" name="comptroller_approved" id="comptroller_approved" value="1" @checked(old('comptroller_approved', $e->comptroller_approved))>
-                              <label class="form-check-label small fw-semibold" for="comptroller_approved">Cuenta con Aprobación del Contralor(a) Municipal</label>
-                            </div>
-                            <input type="text" name="comptroller_approved_by" class="form-control form-control-sm mt-1" maxlength="160" placeholder="Nombre del Contralor(a) Municipal" value="{{ old('comptroller_approved_by', $e->comptroller_approved_by) }}">
-                          </div>
+                      <div id="bloque-otro-motivo-improcedencia" class="col-12 min-w-0" hidden>
+                        <label class="form-label-sm" for="improcedencia_otro_motivo">Especifique el motivo <span class="req">*</span></label>
+                        <input type="text" name="improcedencia_otro_motivo" id="improcedencia_otro_motivo" class="form-control form-control-sm @error('improcedencia_otro_motivo') is-invalid @enderror" maxlength="500" placeholder="Copie cuál es el motivo de la improcedencia…" value="{{ old('improcedencia_otro_motivo', $e->improcedencia_otro_motivo) }}">
+                        @error('improcedencia_otro_motivo') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                      </div>
+                      <div class="col-12 min-w-0 mt-1">
+                        <div class="form-check">
+                          <input class="form-check-input" type="checkbox" name="notificar_improcedencia" id="notificar_improcedencia" value="1" checked>
+                          <label class="form-check-label small fw-semibold" for="notificar_improcedencia">
+                            Notificar al Contralor(a) Municipal y al ciudadano denunciante
+                          </label>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                @if ($confirmacionVigente)
-                  <div id="bloque-aviso-lapso" class="col-12 min-w-0" style="display:none;">
-                    <div class="alert alert-warning py-2 px-3 mb-0 small texto-ajustable">
-                      <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="ignorar_lapso_confirmacion" id="ignorar_lapso_confirmacion" value="1">
-                        <label class="form-check-label fw-semibold" for="ignorar_lapso_confirmacion">
-                          Excepción de formalización: Confirmo que se formaliza el expediente antes del vencimiento del lapso de anticipación (quedan {{ $diasRestantesConfirmacion }} días, vence el {{ $fechaCorta($e->data_confirmation_deadline) }}).
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                @endif
-
                 <div class="col-12 min-w-0">
                   <label class="form-label-sm" for="nota_actuacion">Observación o motivación <span class="req">*</span></label>
-                  <textarea name="nota" id="nota_actuacion" class="form-control form-control-sm @error('nota') is-invalid @enderror" rows="3" minlength="5" maxlength="2000" required placeholder="Indique lo actuado, el lapso aplicable o la motivación del cierre/archivo…">{{ old('nota') }}</textarea>
+                  <textarea name="nota" id="nota_actuacion" class="form-control form-control-sm @error('nota') is-invalid @enderror" rows="3" minlength="5" maxlength="2000" required placeholder="Indique lo actuado, el análisis realizado o la motivación de la actuación…">{{ old('nota') }}</textarea>
                   @error('nota') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
               </div>
 
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 @if ($opciones->isEmpty())
-                  <span class="form-text m-0 texto-ajustable">Este expediente está cerrado/archivado; solo se pueden agregar constancias u observaciones.</span>
+                  <span class="form-text m-0 texto-ajustable">Este expediente fue declarado improcedente; solo se pueden agregar constancias u observaciones.</span>
                 @else
                   <span class="form-text m-0 texto-ajustable">Quedará asentado con fecha, hora y usuario.</span>
                 @endif
@@ -1130,8 +1223,8 @@
     <div id="seccion-remision-notificacion" class="card-seccion seccion-expediente {{ $seccionActiva !== 'seccion-remision-notificacion' ? 'd-none' : '' }}" role="tabpanel">
       <div class="card-seccion-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="min-w-0">
-          <div class="seccion-titulo">Remisión y Notificación al Ciudadano</div>
-          <p class="seccion-subtitulo">Registro de remisión a la Contraloría del Municipio Páez, Unidad de Auditoría Interna, CGR u órgano/ente con competencia, y notificación formal al ciudadano.</p>
+          <div class="seccion-titulo">Notificación al Ciudadano</div>
+          <p class="seccion-subtitulo">Registro de notificaciones formales al ciudadano sobre el avance, remisión, derivación o improcedencia del expediente.</p>
         </div>
       </div>
 
@@ -1420,15 +1513,13 @@
 
           <div class="mb-3">
             <label class="form-label-sm" for="response_type">Tipo de respuesta / Estatus del trámite <span class="req">*</span></label>
+            @php
+              $estatusNotifActual = \App\Support\DacEstados::nombre($actual->code, $actual->name);
+            @endphp
             <select name="response_type" id="response_type" class="form-select form-select-sm @error('response_type') is-invalid @enderror" required onchange="actualizarCamposRespuesta(this.value)">
-              <option value="">Seleccione el tipo de respuesta…</option>
-              <option value="En tramitación / valoración"               @selected(old('response_type') === 'En tramitación / valoración')>En tramitación / valoración</option>
-              <option value="Fase de subsanación (requisitos pendientes)" @selected(old('response_type') === 'Fase de subsanación (requisitos pendientes)')>En subsanación (5 días hábiles)</option>
-              <option value="Remisión a otro órgano o ente competente" @selected(old('response_type') === 'Remisión a otro órgano o ente competente')>Remitido / derivado</option>
-              <option value="Notificación de improcedencia y archivo"  @selected(old('response_type') === 'Notificación de improcedencia y archivo')>Improcedente / desestimado y archivado</option>
-              <option value="Decisión / Resultado de la gestión"       @selected(old('response_type') === 'Decisión / Resultado de la gestión')>Cerrado / archivado</option>
-              <option value="Trámite en gestión (seguimiento)"         @selected(old('response_type') === 'Trámite en gestión (seguimiento)')>Trámite en gestión (seguimiento)</option>
+              <option value="{{ $estatusNotifActual }}" selected>{{ $estatusNotifActual }}</option>
             </select>
+            <div class="form-text">Sincronizado automáticamente con el estatus actual del expediente ({{ $estatusNotifActual }}).</div>
             @error('response_type') <div class="invalid-feedback">{{ $message }}</div> @enderror
           </div>
 
@@ -1462,9 +1553,12 @@
 
           <div class="mb-3" id="bloque-resp-remision" style="display:none;">
             <label class="form-label-sm" for="referred_entity">Órgano o ente con competencia al que se remite el caso</label>
-            <input type="text" name="referred_entity" id="referred_entity" class="form-control form-control-sm"
-              maxlength="500" placeholder="Ej. Órgano o ente con competencia, CGR, UAI…"
-              value="{{ old('referred_entity') }}">
+            <select name="referred_entity" id="referred_entity" class="form-select form-select-sm">
+              <option value="">Seleccione el órgano o ente competente…</option>
+              @foreach ($entesRemision as $enteR)
+                <option value="{{ $enteR }}" @selected(old('referred_entity') === $enteR)>{{ $enteR }}</option>
+              @endforeach
+            </select>
           </div>
 
           <div class="mb-3">
@@ -1481,11 +1575,24 @@
               value="{{ old('office_circular', 'Oficio Circular N° 01-00-499') }}">
           </div>
           <div class="mb-3" id="bloque-resp-subsanacion">
-            <label class="form-label-sm" for="subsanation_days">Días hábiles para subsanación <span class="text-muted">(si aplica)</span></label>
-            <input type="number" name="subsanation_days" id="subsanation_days" class="form-control form-control-sm"
-              min="1" max="30" placeholder="5"
-              value="{{ old('subsanation_days', 5) }}">
-            <div class="form-text texto-ajustable">El manual prevé 5 días hábiles para subsanar en denuncias y peticiones.</div>
+            <label class="form-label-sm d-block">¿Aplica lapso de subsanación / consignación?</label>
+            <div class="d-flex flex-wrap gap-3 mb-2">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="aplica_subsanacion" id="subsan_no" value="no" @checked(old('aplica_subsanacion', 'no') === 'no') onchange="toggleSubsanacionNotif(false)">
+                <label class="form-check-label" for="subsan_no">No</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="aplica_subsanacion" id="subsan_si" value="si" @checked(old('aplica_subsanacion') === 'si') onchange="toggleSubsanacionNotif(true)">
+                <label class="form-check-label" for="subsan_si">Sí</label>
+              </div>
+            </div>
+            <div id="bloque-dias-subsanacion" @style(['display:none;' => old('aplica_subsanacion', 'no') !== 'si'])>
+              <label class="form-label-sm" for="subsanation_days">Días hábiles para consignación / subsanación</label>
+              <input type="number" name="subsanation_days" id="subsanation_days" class="form-control form-control-sm"
+                min="1" max="30" placeholder="5"
+                value="{{ old('subsanation_days', 5) }}" @disabled(old('aplica_subsanacion', 'no') !== 'si')>
+              <div class="form-text texto-ajustable">El manual prevé 5 días hábiles improrrogables en denuncias y peticiones.</div>
+            </div>
           </div>
           @endif
 
@@ -1579,6 +1686,60 @@
   </div>{{-- /col-xl-3 --}}
 </div>{{-- /row --}}
 
+@if ($puedeEscribir)
+<div class="modal fade" id="modalConfirmacionDatos" tabindex="-1" aria-labelledby="modalConfirmacionDatosLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <form method="POST" action="{{ route('oac.expedientes.confirmarDatos', $e) }}">
+        @csrf
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title fw-bold" id="modalConfirmacionDatosLabel">
+            <i class="fa-solid fa-user-check me-2"></i>Confirmación de Datos en Sede
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            Marque la validación presencial de identidad y las evidencias consignadas por el ciudadano. Lo que confirme aquí se reflejará en <strong>Consultar trámite</strong>.
+          </p>
+
+          <div class="form-check p-3 rounded border bg-light mb-3">
+            <input class="form-check-input" type="checkbox" name="identidad_validada" id="conf_identidad_validada" value="1" @checked($e->data_confirmation_identity_valid)>
+            <label class="form-check-label fw-bold text-dark" for="conf_identidad_validada">
+              Identidad validada (presencial en sede)
+            </label>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label-sm d-block mb-2">Evidencias consignadas</label>
+            <div class="row g-2">
+              @php $evidenciasGuardadas = is_array($e->data_confirmation_evidences) ? $e->data_confirmation_evidences : []; @endphp
+              @foreach ($evidenciasLabels as $evKey => $evLabel)
+                <div class="col-12 col-sm-6">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="evidencias[]" id="conf_ev_{{ $evKey }}" value="{{ $evKey }}" @checked(in_array($evKey, $evidenciasGuardadas, true))>
+                    <label class="form-check-label small" for="conf_ev_{{ $evKey }}">{{ $evLabel }}</label>
+                  </div>
+                </div>
+              @endforeach
+            </div>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label-sm" for="conf_otro_texto">Otro (especifique si consignó otro soporte)</label>
+            <textarea name="otro_texto" id="conf_otro_texto" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Escriba cualquier otro documento o recaudo consignado…">{{ $e->data_confirmation_other }}</textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-sm btn-cgp fw-bold px-4">Guardar Confirmación</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+@endif
+
 @include('oac._modal_planilla')
 @endsection
 
@@ -1587,53 +1748,130 @@
   const accion = document.getElementById('accion');
   if (accion) {
     const ayudaAccion = document.getElementById('ayuda-accion-manual');
+    const bloqueValoracion = document.getElementById('bloque-valoracion');
+    const bloqueRemitido = document.getElementById('bloque-remitido');
+    const bloqueDerivado = document.getElementById('bloque-derivado');
     const bloqueAvisoCierre = document.getElementById('bloque-aviso-cierre');
-    const selectUnidad = document.querySelector('[name=referral_unit_id]');
+    const selectDerivDest = document.getElementById('act_deriv_dest_type');
+    const bloqueDerivExterno = document.getElementById('bloque-act-deriv-ente-externo');
+    const inputDerivExterno = document.getElementById('act_deriv_external_entity');
+    const selectCausal = document.getElementById('closure_reason');
+    const bloqueOtroMotivo = document.getElementById('bloque-otro-motivo-improcedencia');
+    const inputOtroMotivo = document.getElementById('improcedencia_otro_motivo');
 
     const ayudasPorValor = {
       '': 'Asienta una actuación o nota cronológica conservando el estado actual del expediente.',
-      'PROCESSING': 'Cuando el caso fue recibido y está siendo revisado en admisibilidad, requisitos y competencia.',
-      'IN_REVIEW': 'Cuando el caso fue recibido y está siendo revisado en admisibilidad, requisitos y competencia.',
-      'SUBSANATION': 'Cuando faltan recaudos o requisitos mínimos (como los criterios del Oficio Circular N° 01-00-499) y corre el lapso de 5 días hábiles para que el solicitante subsane.',
-      'REFERRED': 'Cuando se traslada a una dirección/unidad interna o a un órgano o ente con competencia (por ejemplo, cuando no es competencia fiscal de la Contraloría del Municipio Páez).',
-      'INVALIDATED': 'Cuando no procede o no se subsana en tiempo, resolviéndose su inadmisión/improcedencia y archivo.',
-      'ARCHIVED': 'Cuando concluye el trámite mediante un auto de cierre y archivo, el cual debe estar motivado, contar con la revisión/visto bueno de la DAC y la aprobación de la máxima autoridad (Contralor/a Municipal).'
+      'PROCESSING': 'El trámite fue recibido y corre el lapso informativo de 5 días hábiles para consignar recaudos.',
+      'VALUATION': 'El expediente cuenta con documentación completa y pasa a revisión/valoración técnica y jurídica.',
+      'REMITTED': 'Se pasa a una dirección o unidad interna de la Contraloría con asignación/reasignación de responsable.',
+      'DERIVED': 'Se envía al ámbito competente (Contraloría de Páez, CGR, Unidad de Auditoría Interna u otro órgano o ente).',
+      'INVALIDATED': 'Se declara improcedente / cerrado / archivado el trámite y se notifica al Contralor(a) Municipal y al denunciante.'
     };
 
-    const mostrarUnidad = () => {
-      const derivar = accion.value === 'REFERRED';
-      const esSubsanacion = accion.value === 'SUBSANATION';
-      const esImprocedente = accion.value === 'INVALIDATED';
-      const esArchivado = accion.value === 'ARCHIVED';
-      const esCierre = esArchivado || esImprocedente;
-      const bloqueLapso = document.getElementById('bloque-aviso-lapso');
-      const bloqueSub = document.getElementById('bloque-subsanacion');
-      const bloqueCausal = document.getElementById('bloque-causal-improcedencia');
-      const bloqueAprob = document.getElementById('bloque-aprobacion-cierre');
+    const actualizarDerivExterno = () => {
+      if (!selectDerivDest || !bloqueDerivExterno) return;
+      const esOtroEnte = accion.value === 'DERIVED' && selectDerivDest.value === 'Órgano o ente con competencia';
+      bloqueDerivExterno.hidden = !esOtroEnte;
+      if (inputDerivExterno) inputDerivExterno.required = esOtroEnte;
+    };
 
-      if (bloqueLapso) bloqueLapso.style.display = (['PROCESSING', 'IN_REVIEW'].includes(accion.value)) ? 'block' : 'none';
-      if (bloqueSub) bloqueSub.hidden = !esSubsanacion;
-      document.getElementById('bloque-unidad').hidden = !derivar;
-      document.getElementById('bloque-oficio').hidden = !derivar;
-      if (bloqueAvisoCierre) bloqueAvisoCierre.hidden = !esCierre;
-      if (bloqueCausal) bloqueCausal.hidden = !esImprocedente;
-      if (bloqueAprob) bloqueAprob.hidden = !esArchivado;
-      if (selectUnidad) selectUnidad.required = derivar;
+    if (selectDerivDest) {
+      selectDerivDest.addEventListener('change', actualizarDerivExterno);
+    }
+
+    const actualizarOtroMotivo = () => {
+      if (!selectCausal || !bloqueOtroMotivo) return;
+      const esOtro = selectCausal.value === 'Otro motivo';
+      bloqueOtroMotivo.hidden = !esOtro;
+      if (inputOtroMotivo) inputOtroMotivo.required = esOtro && accion.value === 'INVALIDATED';
+    };
+
+    if (selectCausal) {
+      selectCausal.addEventListener('change', actualizarOtroMotivo);
+    }
+
+    const mostrarCamposActuacion = () => {
+      const val = accion.value;
+      const esValoracion = val === 'VALUATION';
+      const esRemitido = ['REMITTED', 'REFERRED'].includes(val);
+      const esDerivado = val === 'DERIVED';
+      const esImprocedente = ['INVALIDATED', 'ARCHIVED'].includes(val);
+
+      if (bloqueValoracion) bloqueValoracion.hidden = !esValoracion;
+      if (bloqueRemitido) bloqueRemitido.hidden = !esRemitido;
+      if (bloqueDerivado) bloqueDerivado.hidden = !esDerivado;
+      if (bloqueAvisoCierre) bloqueAvisoCierre.hidden = !esImprocedente;
+      if (selectDerivDest) selectDerivDest.required = esDerivado;
+      actualizarDerivExterno();
+      actualizarOtroMotivo();
+
       if (ayudaAccion) {
-        ayudaAccion.textContent = ayudasPorValor[accion.value] ?? 'Asienta la actuación en el expediente.';
+        ayudaAccion.textContent = ayudasPorValor[val] ?? 'Asienta la actuación en el expediente.';
       }
     };
 
-    accion.addEventListener('change', mostrarUnidad);
-    mostrarUnidad();
+    accion.addEventListener('change', mostrarCamposActuacion);
+    mostrarCamposActuacion();
 
     accion.form.addEventListener('submit', ev => {
-      if (['ARCHIVED','INVALIDATED'].includes(accion.value) && !confirm('Esta acción cierra o archiva el expediente y no se puede deshacer. ¿Continuar?')) {
+      if (['ARCHIVED','INVALIDATED'].includes(accion.value) && !confirm('Esta acción declara el expediente como improcedente y lo archiva. ¿Continuar?')) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
       }
     }, true);
   }
+
+  // Cascada Área -> Cargo -> Figura -> Funcionario en Actuaciones (Remitido)
+  (function () {
+    const fArea = document.getElementById('act_assigned_area');
+    const fCargo = document.getElementById('act_assigned_cargo');
+    const fFigura = document.getElementById('act_assigned_figura');
+    const selFunc = document.getElementById('act_assigned_funcionario_id');
+    if (!selFunc) return;
+
+    const directorio = @json($directorioFuncionariosJson);
+
+    function poblar(el, lista, placeholder, valActual) {
+      if (!el) return;
+      el.innerHTML = '';
+      const def = document.createElement('option');
+      def.value = '';
+      def.textContent = placeholder;
+      el.appendChild(def);
+      lista.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = typeof item === 'object' ? item.id : item;
+        opt.textContent = typeof item === 'object' ? item.nombre : item;
+        if (String(opt.value) === String(valActual)) opt.selected = true;
+        el.appendChild(opt);
+      });
+    }
+
+    function filtrar(origen) {
+      const a = fArea ? fArea.value : '';
+      const c = fCargo ? fCargo.value : '';
+      const f = fFigura ? fFigura.value : '';
+
+      if (origen === 'area') {
+        const sub = a ? directorio.filter(x => x.area === a) : directorio;
+        poblar(fCargo, [...new Set(sub.map(x => x.cargo))], 'Seleccione cargo…', c);
+        poblar(fFigura, [...new Set(sub.map(x => x.figura))], 'Seleccione figura…', f);
+      } else if (origen === 'cargo') {
+        const sub = directorio.filter(x => (!a || x.area === a) && (!c || x.cargo === c));
+        poblar(fFigura, [...new Set(sub.map(x => x.figura))], 'Seleccione figura…', f);
+      }
+
+      const a2 = fArea ? fArea.value : '';
+      const c2 = fCargo ? fCargo.value : '';
+      const f2 = fFigura ? fFigura.value : '';
+      const funcs = directorio.filter(x => (!a2 || x.area === a2) && (!c2 || x.cargo === c2) && (!f2 || x.figura === f2));
+      poblar(selFunc, funcs, 'Seleccione funcionario…', selFunc.value);
+    }
+
+    if (fArea) fArea.addEventListener('change', () => filtrar('area'));
+    if (fCargo) fCargo.addEventListener('change', () => filtrar('cargo'));
+    if (fFigura) fFigura.addEventListener('change', () => filtrar('figura'));
+  })();
 
   const derivScope = document.getElementById('deriv_scope');
   const derivDestType = document.getElementById('deriv_dest_type');
@@ -1937,17 +2175,19 @@
     if (bloque) bloque.style.display = cb.checked ? '' : 'none';
   }
 
+  function toggleSubsanacionNotif(aplica) {
+    const bloqueDias = document.getElementById('bloque-dias-subsanacion');
+    const inputDias  = document.getElementById('subsanation_days');
+    if (bloqueDias) bloqueDias.style.display = aplica ? '' : 'none';
+    if (inputDias)  inputDias.disabled       = !aplica;
+  }
+
   function actualizarCamposRespuesta(tipo) {
     const bloqueComp     = document.getElementById('bloque-resp-competencia');
     const bloqueRemision = document.getElementById('bloque-resp-remision');
 
-    const tiposConComp = [
-      'Notificación de improcedencia y archivo',
-      'Remisión a otro órgano o ente competente',
-      'Decisión / Resultado de la gestión',
-      'Trámite en gestión (seguimiento)',
-    ];
-    const tiposConRemision = ['Remisión a otro órgano o ente competente'];
+    const tiposConComp = ['En valoración', 'Remitido', 'Derivado', 'Improcedente / Cerrado / Archivado'];
+    const tiposConRemision = ['Remitido', 'Derivado'];
 
     if (bloqueComp)     bloqueComp.style.display     = tiposConComp.includes(tipo)     ? '' : 'none';
     if (bloqueRemision) bloqueRemision.style.display = tiposConRemision.includes(tipo) ? '' : 'none';

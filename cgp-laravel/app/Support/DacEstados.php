@@ -10,83 +10,88 @@ final class DacEstados
 {
     public const TRANSICIONES = [
         'RECEIVED'    => ['PROCESSING', 'INVALIDATED'],
-        'PROCESSING'  => ['SUBSANATION', 'REFERRED', 'INVALIDATED', 'ARCHIVED'],
-        'SUBSANATION' => ['PROCESSING', 'REFERRED', 'INVALIDATED', 'ARCHIVED'],
-        'REFERRED'    => ['PROCESSING', 'ARCHIVED'],
-        // Compatibilidad con expedientes creados antes de la migración DAC
-        'IN_REVIEW'   => ['PROCESSING', 'SUBSANATION', 'REFERRED', 'INVALIDATED', 'ARCHIVED'],
-        'PROCESSED'   => ['PROCESSING', 'SUBSANATION', 'REFERRED', 'INVALIDATED', 'ARCHIVED'],
+        'PROCESSING'  => ['VALUATION', 'REMITTED', 'DERIVED', 'INVALIDATED'],
+        'VALUATION'   => ['REMITTED', 'DERIVED', 'INVALIDATED'],
+        'REMITTED'    => ['VALUATION', 'DERIVED', 'INVALIDATED'],
+        'DERIVED'     => ['REMITTED', 'INVALIDATED'],
+        // Compatibilidad con expedientes heredados
+        'IN_REVIEW'   => ['PROCESSING', 'VALUATION', 'REMITTED', 'DERIVED', 'INVALIDATED'],
+        'PROCESSED'   => ['PROCESSING', 'VALUATION', 'REMITTED', 'DERIVED', 'INVALIDATED'],
+        'SUBSANATION' => ['PROCESSING', 'VALUATION', 'REMITTED', 'DERIVED', 'INVALIDATED'],
+        'REFERRED'    => ['VALUATION', 'REMITTED', 'DERIVED', 'INVALIDATED'],
     ];
 
     public const ACCIONES = [
-        'PROCESSING'  => 'En tramitación / valoración',
-        'SUBSANATION' => 'En subsanación',
-        'REFERRED'    => 'Remitido / derivado',
-        'INVALIDATED' => 'Improcedente / desestimado y archivado',
-        'ARCHIVED'    => 'Cerrado / archivado',
+        'PROCESSING'  => 'En tramitación',
+        'VALUATION'   => 'En valoración',
+        'REMITTED'    => 'Remitido',
+        'DERIVED'     => 'Derivado',
+        'INVALIDATED' => 'Improcedente / Cerrado / Archivado',
     ];
 
     public const ETIQUETAS = [
         'RECEIVED'    => 'Recibido',
-        'PROCESSING'  => 'En tramitación / valoración',
-        'SUBSANATION' => 'En subsanación',
-        'REFERRED'    => 'Remitido / derivado',
-        'INVALIDATED' => 'Improcedente / desestimado y archivado',
-        'ARCHIVED'    => 'Cerrado / archivado',
-        'IN_REVIEW'   => 'En Revisión',
-        'PROCESSED'   => 'Procesando',
+        'PROCESSING'  => 'En tramitación',
+        'VALUATION'   => 'En valoración',
+        'REMITTED'    => 'Remitido',
+        'DERIVED'     => 'Derivado',
+        'INVALIDATED' => 'Improcedente / Cerrado / Archivado',
+        'IN_REVIEW'   => 'En tramitación',
+        'PROCESSED'   => 'En tramitación',
+        'SUBSANATION' => 'En tramitación',
+        'REFERRED'    => 'Remitido',
+        'ARCHIVED'    => 'Improcedente / Cerrado / Archivado',
     ];
 
     public const DESCRIPCIONES = [
-        'RECEIVED'    => 'Ingreso inicial por el portal público; en espera de validación de datos y protocolización.',
-        'PROCESSING'  => 'Se recibió y se revisa admisibilidad, requisitos y competencia.',
-        'SUBSANATION' => 'Faltan recaudos (Oficio Circular N° 01-00-499); el solicitante tiene 5 días hábiles para completarlos.',
-        'REFERRED'    => 'Se pasa a una unidad interna o a otro órgano o ente competente.',
-        'INVALIDATED' => 'No procede, o no se subsanó a tiempo: inadmisión y archivo.',
-        'ARCHIVED'    => 'Auto de cierre motivado, con visto bueno de la DAC y aprobación del Contralor/a Municipal.',
+        'RECEIVED'    => 'Ingreso inicial por el portal público; en espera de recepción en el panel y confirmación de datos en sede.',
+        'PROCESSING'  => 'El trámite fue recibido en la DAC y corre el lapso informativo de 5 días hábiles para consignar recaudos y confirmar datos.',
+        'VALUATION'   => 'El expediente cuenta con la documentación completa y se encuentra en revisión y valoración jurídica/técnica.',
+        'REMITTED'    => 'Se pasa a una dirección o unidad interna de la Contraloría con asignación de responsable.',
+        'DERIVED'     => 'Se envía al ámbito competente (Contraloría del Municipio Páez, CGR, Unidad de Auditoría Interna u otro órgano o ente).',
+        'INVALIDATED' => 'Trámite declarado improcedente y archivado conforme a las causales del manual.',
     ];
 
     public const MENSAJES_POR_DEFECTO = [
         'RECEIVED' => [
             'titulo' => 'Solicitud recibida',
-            'mensaje' => 'Su solicitud ha sido recibida en el sistema de la Oficina de Atención al Ciudadano (OAC). Dispone del lapso de anticipación indicado para confirmar o rectificar sus datos antes de su formalización.',
+            'mensaje' => 'Su solicitud ha sido recibida en el sistema de la Dirección de Atención al Ciudadano (DAC). Recuerde que dispone de cinco (5) días hábiles improrrogables para presentarse en la Contraloría a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias.',
         ],
         'PROCESSING' => [
-            'titulo' => 'En tramitación y valoración',
-            'mensaje' => 'Su trámite se encuentra en revisión de admisibilidad, requisitos y competencia ante la Dirección de Atención al Ciudadano (DAC). En caso de haber presentado denuncia, queja, reclamo o petición, recuerde consignar los soportes físicos en la sede de la Contraloría.',
+            'titulo' => 'En tramitación',
+            'mensaje' => 'Su trámite se encuentra en tramitación ante la Dirección de Atención al Ciudadano (DAC), en espera de la confirmación presencial de datos y consignación de los recaudos y soportes correspondientes dentro del lapso de cinco (5) días hábiles.',
         ],
-        'SUBSANATION' => [
-            'titulo' => 'En lapso de subsanación',
-            'mensaje' => 'Faltan recaudos o requisitos mínimos según el Oficio Circular N° 01-00-499. Dispone de cinco (5) días hábiles para completarlos y consignarlos ante la Dirección de Atención al Ciudadano.',
+        'VALUATION' => [
+            'titulo' => 'En valoración',
+            'mensaje' => 'Su expediente cuenta con los recaudos consignados y se encuentra en etapa de valoración técnica y jurídica para determinar las acciones correspondientes.',
         ],
-        'REFERRED' => [
-            'titulo' => 'Expediente remitido / derivado',
-            'mensaje' => 'Su expediente fue remitido a la unidad interna correspondiente o al órgano/ente competente para su atención y seguimiento conforme a la ley.',
+        'REMITTED' => [
+            'titulo' => 'Expediente remitido',
+            'mensaje' => 'Su expediente fue remitido a la dirección o unidad interna correspondiente de la Contraloría del Municipio Páez con responsable asignado para su atención.',
+        ],
+        'DERIVED' => [
+            'titulo' => 'Expediente derivado',
+            'mensaje' => 'Su expediente fue derivado al ámbito competente correspondiente para su conocimiento, sustanciación y seguimiento conforme a la ley.',
         ],
         'INVALIDATED' => [
-            'titulo' => 'Trámite improcedente / desestimado y archivado',
-            'mensaje' => 'Luego del análisis de admisibilidad y valoración, el trámite fue declarado improcedente o desestimado y archivado conforme a la normativa vigente.',
-        ],
-        'ARCHIVED' => [
-            'titulo' => 'Trámite cerrado / archivado',
-            'mensaje' => 'Su trámite ha concluido formalmente mediante auto de cierre motivado, con visto bueno de la Dirección de Atención al Ciudadano y aprobación del Contralor(a) Municipal.',
+            'titulo' => 'Trámite improcedente',
+            'mensaje' => 'Luego de la revisión del expediente, el trámite fue declarado improcedente y archivado conforme a la normativa vigente de la Dirección de Atención al Ciudadano.',
         ],
     ];
 
     public const ENTES_REMISION = [
         'Contraloría del Municipio Páez',
-        'Unidad de Auditoría Interna',
         'Contraloría General de la República Bolivariana de Venezuela (CGR)',
+        'Unidad de Auditoría Interna',
         'Órgano o ente con competencia',
     ];
 
     public const CAUSALES_IMPROCEDENCIA = [
-        'No subsanó requisitos en el lapso de 5 días hábiles',
-        'Falta de competencia fiscal de la Contraloría del Municipio Páez',
-        'Omisión de requisitos mínimos (Oficio Circular N° 01-00-499)',
-        'Hechos manifiestamente infundados o sin elementos de convicción',
-        'Duplicidad o cosa juzgada administrativa',
-        'Otra causal motivada',
+        'Falta de requisitos de forma',
+        'Extemporaneidad',
+        'Incompetencia',
+        'Falsa o infundada',
+        'Otro motivo',
     ];
 
     /**

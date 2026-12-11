@@ -90,8 +90,10 @@ Route::middleware(['auth', 'modulo:oac'])->prefix('oac')->name('oac.')->group(fu
         Route::get('/expedientes', [ExpedienteController::class, 'index'])->name('expedientes.index');
         Route::get('/expedientes/{expediente}', [ExpedienteController::class, 'show'])->whereUuid('expediente')->name('expedientes.show');
         Route::get('/expedientes/{expediente}/archivos/{archivo}', [ExpedienteController::class, 'archivo'])->whereUuid(['expediente', 'archivo'])->name('expedientes.archivo');
+        Route::get('/expedientes/{expediente}/informe-valoracion', [ExpedienteController::class, 'informeValoracion'])->whereUuid('expediente')->name('expedientes.informeValoracion');
     });
     Route::post('/expedientes/{expediente}/actuar', [ExpedienteController::class, 'actuar'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.actuar');
+    Route::post('/expedientes/{expediente}/confirmar-datos', [ExpedienteController::class, 'confirmarDatos'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.confirmarDatos');
     Route::post('/expedientes/{expediente}/clasificar', [ExpedienteController::class, 'clasificar'])->whereUuid('expediente')->middleware('permiso:CLASSIFY,write')->name('expedientes.clasificar');
     Route::post('/expedientes/{expediente}/asignar', [ExpedienteController::class, 'asignar'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.asignar');
     Route::post('/expedientes/{expediente}/recaudos-fisicos', [ExpedienteController::class, 'recaudosFisicos'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.recaudosFisicos');

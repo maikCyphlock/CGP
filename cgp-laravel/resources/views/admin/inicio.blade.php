@@ -35,13 +35,23 @@
     </div>
   </div>
   <h1>{{ $saludo }}, {{ $u->nombre }}</h1>
-  <p>Bienvenido al centro de gestión de contenidos del portal institucional. Desde este panel puede coordinar las publicaciones del sitio y supervisar su actividad.</p>
+  @if ($u->puede('CMS'))
+    <p>Bienvenido al centro de gestión de contenidos del portal institucional. Desde este panel puede coordinar las publicaciones del sitio y supervisar su actividad.</p>
+  @else
+    <p>Bienvenido al panel de administración del sistema. Desde aquí puede gestionar usuarios, accesos, cargos y supervisar el monitoreo de sesiones.</p>
+  @endif
   <div class="d-flex gap-2 flex-wrap">
     @if ($u->puede('CMS', 'write'))
       <a href="{{ route('admin.contenidos.create') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 text-dark">Redactar contenido</a>
     @endif
     @if ($u->puede('CMS'))
       <a href="{{ route('admin.informes.index') }}" class="btn btn-outline-light btn-sm fw-bold px-3 py-2"><i class="fa-solid fa-file-pdf me-1"></i> Informes</a>
+    @endif
+    @if (! $u->puede('CMS') && $u->puede('USERS'))
+      <a href="{{ route('admin.usuarios.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 text-dark"><i class="fa-solid fa-user-shield me-1"></i> Usuarios y accesos</a>
+    @endif
+    @if (! $u->puede('CMS') && $u->puede('STATS'))
+      <a href="{{ route('admin.monitoreo') }}" class="btn btn-outline-light btn-sm fw-bold px-3 py-2"><i class="fa-solid fa-chart-line me-1"></i> Monitoreo</a>
     @endif
     <a href="{{ url('/') }}" target="_blank" class="btn btn-danger btn-sm fw-bold px-3 py-2"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Ver el portal</a>
   </div>

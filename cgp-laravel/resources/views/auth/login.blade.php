@@ -162,6 +162,26 @@
   </div>
 </div>
 
+<div class="modal fade" id="modalErrorRol" tabindex="-1" aria-labelledby="modalErrorRolLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-danger text-white border-0">
+        <h5 class="modal-title fw-bold" id="modalErrorRolLabel">
+          <i class="fa-solid fa-triangle-exclamation me-2"></i>Error de acceso por rol
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body py-4 text-dark">
+        <p class="mb-0" style="text-align: left;">{{ session('login_modal_error') }}</p>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-danger px-4" data-bs-dismiss="modal">Entendido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
 <script>
   function mostrarRecuperacion() {
     document.getElementById('seccionLogin').classList.add('d-none');
@@ -171,6 +191,14 @@
     document.getElementById('seccionRecuperar').classList.add('d-none');
     document.getElementById('seccionLogin').classList.remove('d-none');
   }
+  @if (session('login_modal_error'))
+    document.addEventListener('DOMContentLoaded', function () {
+      var modalEl = document.getElementById('modalErrorRol');
+      if (modalEl && typeof bootstrap !== 'undefined') {
+        new bootstrap.Modal(modalEl).show();
+      }
+    });
+  @endif
 </script>
 </body>
 </html>

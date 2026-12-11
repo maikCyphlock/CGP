@@ -10,7 +10,7 @@
 
 <div class="alert alert-info border-0 shadow-sm small mb-4">
   <i class="fa-solid fa-circle-info me-2"></i>
-  Configure el texto informativo (sin costo de SMS ni correo) que verá el ciudadano en el portal público cuando consulte el estado de su trámite según la fase del Manual DAC.
+  Configure el texto informativo que verá el ciudadano en el portal público cuando consulte el estado de su trámite según la fase del Manual DAC.
 </div>
 
 <div class="row g-4">

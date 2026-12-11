@@ -42,8 +42,17 @@ class CaseFile extends Model
         'fotografias' => 'PHOTOS',
         'video' => 'VIDEO',
         'grabacion_voz' => 'AUDIO',
-        'testimonio_escrito' => 'WRITTEN_TESTIMONY',
         'otros_docs' => 'OTHER',
+    ];
+
+    const EVIDENCIAS_LABELS = [
+        'ci_testigo' => 'Cédula de identidad del testigo',
+        'ci_denunciante' => 'Cédula de identidad del denunciante',
+        'carta_exposicion' => 'Carta de exposición de motivos',
+        'fotografias' => 'Fotografías',
+        'video' => 'Video',
+        'grabacion_voz' => 'Grabación de voz',
+        'otros_docs' => 'Otros documentos',
     ];
 
     protected $table = 'case_file';
@@ -110,6 +119,13 @@ class CaseFile extends Model
         'data_confirmation_days',
         'data_confirmation_deadline',
         'data_confirmed_at',
+        'data_confirmation_identity_valid',
+        'data_confirmation_evidences',
+        'data_confirmation_other',
+        'data_confirmed_by',
+        'valuation_report_path',
+        'valuation_report_name',
+        'valuation_report_generated_at',
         'subsanation_started_at',
         'subsanation_deadline',
         'subsanation_completed_at',
@@ -118,6 +134,8 @@ class CaseFile extends Model
         'closure_auto_date',
         'closure_auto_url',
         'closure_reason',
+        'improcedencia_otro_motivo',
+        'expired_notified_at',
         'dac_approved',
         'dac_approved_by',
         'dac_approved_at',
@@ -133,6 +151,10 @@ class CaseFile extends Model
         'data_confirmation_days' => 'integer',
         'data_confirmation_deadline' => 'date',
         'data_confirmed_at' => 'datetime',
+        'data_confirmation_identity_valid' => 'boolean',
+        'data_confirmation_evidences' => 'array',
+        'valuation_report_generated_at' => 'datetime',
+        'expired_notified_at' => 'datetime',
         'subsanation_started_at' => 'datetime',
         'subsanation_deadline' => 'date',
         'subsanation_completed_at' => 'datetime',
@@ -244,7 +266,7 @@ class CaseFile extends Model
             $isOtraInstanciaNoSe = ($otraInstVal === 'no_se');
 
             $diasConfirmacion = 5;
-            $fechaLimiteConfirmacion = now()->addDays($diasConfirmacion)->toDateString();
+            $fechaLimiteConfirmacion = DacEstados::sumarDiasHabiles(now(), $diasConfirmacion)->toDateString();
 
             $lat = isset($d['ubicacion_lat']) && is_numeric($d['ubicacion_lat'])
                 ? (float) $d['ubicacion_lat']
@@ -253,7 +275,23 @@ class CaseFile extends Model
                 ? (float) $d['ubicacion_lng']
                 : (isset($d['sen_lng']) && is_numeric($d['sen_lng']) ? (float) $d['sen_lng'] : null);
 
-            $case = self::create([
+            $extraCode = [];
+            if (DB::getDriverName() !== 'pgsql') {
+                $letra = match (self::TIPOS_TRAMITE[$d['tipo_tramite']] ?? 'COMPLAINT') {
+                    'GRIEVANCE' => 'Q',
+                    'CLAIM' => 'R',
+                    'PETITION' => 'P',
+                    'SUGGESTION' => 'S',
+                    default => 'D',
+                };
+                $anio = (int) now()->format('Y');
+                $yy = now()->format('y');
+                $seq = (int) (self::whereYear('created_at', $anio)->count()) + 1;
+                $codigoGenerado = sprintf('CMP-DAC-%s-01-%s-%03d', $letra, $yy, $seq);
+                $extraCode = ['case_number' => $codigoGenerado, 'tracking_code' => $codigoGenerado];
+            }
+
+            $case = self::create(array_merge([
                 'id' => $solicitudId ?: (string) Str::uuid(),
                 'claim_type_id' => $claimTypeId,
                 'status_id' => self::catalogId('case_status', 'RECEIVED'),
@@ -270,7 +308,7 @@ class CaseFile extends Model
                 'is_popular_consultation' => $esConsulta,
                 'sworn_declaration' => true,
                 'declaration_date' => now(),
-            ]);
+            ], $extraCode));
 
             foreach ($d['senalados'] ?? [] as $s) {
                 $case->respondents()->create([
@@ -314,62 +352,58 @@ class CaseFile extends Model
         });
     }
 
-    /** Confirma la conformidad de los datos del denunciante durante el lapso de anticipación. */
+    /** La confirmación de datos se realiza presencialmente en la Contraloría por un funcionario. */
     public function confirmarDatosPublico(string $rectificacion = ''): array
     {
-        $status = DB::table('case_status')->where('id', $this->status_id)->first();
-        if ($status && $status->code !== 'RECEIVED') {
-            return [
-                'http' => 422,
-                'body' => [
-                    'ok' => false,
-                    'mensaje' => 'El expediente ya se encuentra en fase de '.$status->name.', por lo que el lapso inicial de confirmación ha concluido.',
-                ],
-            ];
-        }
-
-        if ($this->data_confirmed_at) {
-            return [
-                'http' => 200,
-                'body' => [
-                    'ok' => true,
-                    'mensaje' => 'Sus datos ya fueron validados anteriormente el '.date('d/m/Y h:i a', strtotime($this->data_confirmed_at)).'.',
-                    'ya_confirmado' => true,
-                ],
-            ];
-        }
-
-        DB::transaction(function () use ($rectificacion) {
-            $this->update(['data_confirmed_at' => now()]);
-
-            $notaHistorial = 'El denunciante revisó y confirmó la conformidad de sus datos registrados.';
-            if ($rectificacion !== '') {
-                $notaHistorial .= ' Detalle de rectificación indicado por el ciudadano: '.$rectificacion;
-            }
-
-            try {
-                $userId = DB::table('staff_user')->where('email', 'admin@cgp.gob.ve')->value('id')
-                    ?? DB::table('staff_user')->value('id');
-                if ($userId) {
-                    $this->registrarAccion($userId, 'NOTE', [
-                        'accion' => 'DATA_CONFIRMATION',
-                        'nota' => $notaHistorial,
-                        'fecha_confirmacion' => now()->toIso8601String(),
-                    ]);
-                }
-            } catch (\Throwable $th) {
-                // Ignorar si falla el insert opcional de auditoría
-            }
-        });
-
         return [
-            'http' => 200,
+            'http' => 403,
             'body' => [
-                'ok' => true,
-                'mensaje' => '¡Conformidad de datos registrada con éxito! El expediente continuará con su curso administrativo.',
-                'data_confirmed_at' => now()->format('d/m/Y h:i a'),
+                'ok' => false,
+                'mensaje' => 'La confirmación de datos y validación de evidencias se realiza de forma presencial en la sede de la Contraloría del Municipio Páez ante un funcionario autorizado.',
             ],
         ];
+    }
+
+    /** Registra la confirmación presencial de datos y evidencias desde el panel OAC. */
+    public function confirmarDatosPanel(array $d, StaffUser $user): void
+    {
+        DB::transaction(function () use ($d, $user) {
+            $e = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+
+            $identidadValidada = (bool) ($d['identidad_validada'] ?? false);
+            $evidencias = array_values(array_filter((array) ($d['evidencias'] ?? [])));
+            $otroTexto = trim((string) ($d['otro_texto'] ?? ''));
+
+            $e->update([
+                'data_confirmed_at' => now(),
+                'data_confirmed_by' => $user->id,
+                'data_confirmation_identity_valid' => $identidadValidada,
+                'data_confirmation_evidences' => $evidencias,
+                'data_confirmation_other' => $otroTexto !== '' ? $otroTexto : null,
+                'physical_docs_submitted' => true,
+                'physical_docs_date' => now()->toDateString(),
+            ]);
+
+            $resumen = [];
+            if ($identidadValidada) {
+                $resumen[] = 'Identidad validada';
+            }
+            if (! empty($evidencias)) {
+                $etiquetas = array_map(fn ($k) => self::EVIDENCIAS_LABELS[$k] ?? $k, $evidencias);
+                $resumen[] = 'Evidencias consignadas: '.implode(', ', $etiquetas);
+            }
+            if ($otroTexto !== '') {
+                $resumen[] = 'Otro: '.$otroTexto;
+            }
+
+            $e->registrarAccion($user->id, 'DOCUMENT_CHECK', [
+                'accion' => 'DATA_CONFIRMATION_PANEL',
+                'identidad_validada' => $identidadValidada,
+                'evidencias' => $evidencias,
+                'otro' => $otroTexto !== '' ? $otroTexto : null,
+                'nota' => 'Confirmación presencial de datos registrada: '.(! empty($resumen) ? implode(' | ', $resumen) : 'Sin observaciones adicionales.'),
+            ]);
+        });
     }
 
     /** Consulta pública del estatus y observaciones del trámite por número de expediente o tracking code. */
@@ -378,50 +412,37 @@ class CaseFile extends Model
         $case = DB::table('case_file as c')
             ->join('claim_type as t', 't.id', '=', 'c.claim_type_id')
             ->join('case_status as s', 's.id', '=', 'c.status_id')
-            ->where(fn ($q) => $q->where('c.case_number', $codigo)->orWhere('c.tracking_code', strtolower($codigo)))
+            ->where(fn ($q) => $q->whereRaw('UPPER(c.case_number) = ?', [strtoupper($codigo)])
+                ->orWhereRaw('LOWER(c.tracking_code) = ?', [strtolower($codigo)]))
             ->first([
                 'c.id', 'c.case_number', 'c.tracking_code', 't.name as tipo', 't.code as tipo_codigo',
                 'c.created_at', 's.name as estatus', 's.code as estatus_codigo', 's.is_terminal',
                 'c.analyst_notes', 'c.incident_location', 'c.incident_lat', 'c.incident_lng',
                 'c.data_confirmation_days', 'c.data_confirmation_deadline', 'c.data_confirmed_at',
+                'c.data_confirmation_identity_valid', 'c.data_confirmation_evidences', 'c.data_confirmation_other',
+                'c.expired_notified_at',
                 'c.subsanation_deadline', 'c.subsanation_completed_at', 'c.subsanation_missing_docs',
-                'c.closure_auto_number', 'c.closure_auto_date', 'c.closure_reason',
+                'c.closure_auto_number', 'c.closure_auto_date', 'c.closure_reason', 'c.improcedencia_otro_motivo',
             ]);
 
         if (! $case) {
             return null;
         }
 
-        $acciones = DB::table('case_action')
-            ->where('case_file_id', $case->id)
-            ->orderByDesc('performed_at')
-            ->orderByDesc('id')
-            ->get(['action_type', 'payload', 'performed_at']);
-
+        // Las observaciones/motivaciones de Actuaciones son internas de la OAC;
+        // en Consultar Trámite solo se muestran las notificaciones formales al ciudadano.
         $observaciones = [];
-        foreach ($acciones as $a) {
-            $payload = is_array($a->payload) ? $a->payload : json_decode((string) $a->payload, true);
-            $texto = trim((string) ($payload['nota'] ?? ''));
-            if ($texto !== '') {
-                $observaciones[] = [
-                    'fecha' => date('d/m/Y', strtotime($a->performed_at)),
-                    'texto' => $texto,
-                ];
-            }
-        }
-
-        if (empty($observaciones) && ! empty($case->analyst_notes)) {
-            $observaciones[] = [
-                'fecha' => date('d/m/Y', strtotime($case->created_at)),
-                'texto' => trim($case->analyst_notes),
-            ];
-        }
-
-        $ultimaObservacion = $observaciones[0]['texto'] ?? null;
+        $ultimaObservacion = null;
 
         $deadline = $case->data_confirmation_deadline ? Carbon::parse($case->data_confirmation_deadline)->endOfDay() : null;
-        $diasRestantes = $deadline ? (int) ceil(now()->diffInDays($deadline, false)) : 0;
-        $confirmacionVigente = ($deadline && now()->lte($deadline) && empty($case->data_confirmed_at) && $case->estatus_codigo === 'RECEIVED');
+        $diasRestantes = $deadline ? DacEstados::diasHabilesRestantes($deadline) : 0;
+        $confirmacionVigente = ($deadline && now()->lte($deadline) && empty($case->data_confirmed_at) && in_array($case->estatus_codigo, ['RECEIVED', 'PROCESSING'], true));
+        $lapsoVencido = ($deadline && now()->gt($deadline) && empty($case->data_confirmed_at) && in_array($case->estatus_codigo, ['RECEIVED', 'PROCESSING'], true));
+
+        $evidenciasConfirmadasRaw = is_array($case->data_confirmation_evidences)
+            ? $case->data_confirmation_evidences
+            : (json_decode((string) $case->data_confirmation_evidences, true) ?: []);
+        $evidenciasConfirmadas = array_map(fn ($k) => self::EVIDENCIAS_LABELS[$k] ?? $k, $evidenciasConfirmadasRaw);
 
         $subDeadline = $case->subsanation_deadline ? Carbon::parse($case->subsanation_deadline)->endOfDay() : null;
         $diasSubsanacion = $subDeadline ? DacEstados::diasHabilesRestantes($subDeadline) : 0;
@@ -492,7 +513,11 @@ class CaseFile extends Model
             'data_confirmed_at' => $case->data_confirmed_at ? date('d/m/Y h:i a', strtotime($case->data_confirmed_at)) : null,
             'dias_restantes_confirmacion' => max(0, $diasRestantes),
             'confirmacion_vigente' => $confirmacionVigente,
+            'lapso_vencido' => $lapsoVencido,
             'confirmacion_completada' => ! empty($case->data_confirmed_at),
+            'confirmacion_identidad_validada' => (bool) ($case->data_confirmation_identity_valid ?? false),
+            'confirmacion_evidencias' => $evidenciasConfirmadas,
+            'confirmacion_otro' => $case->data_confirmation_other ?? null,
             'subsanation_deadline' => $case->subsanation_deadline ? date('d/m/Y', strtotime($case->subsanation_deadline)) : null,
             'subsanation_missing_docs' => $case->subsanation_missing_docs,
             'dias_restantes_subsanacion' => $diasSubsanacion,
@@ -500,7 +525,9 @@ class CaseFile extends Model
             'subsanacion_vencida' => $subsanacionVencida,
             'closure_auto_number' => $case->closure_auto_number,
             'closure_auto_date' => $case->closure_auto_date ? date('d/m/Y', strtotime($case->closure_auto_date)) : null,
-            'closure_reason' => $case->closure_reason,
+            'closure_reason' => ($case->closure_reason === 'Otro motivo' && ! empty($case->improcedencia_otro_motivo))
+                ? 'Otro motivo: '.$case->improcedencia_otro_motivo
+                : $case->closure_reason,
             'respuestas_ciudadano' => $respuestasCiudadano->map(fn ($r) => [
                 'tipo' => $r->response_type,
                 'fecha' => date('d/m/Y', strtotime($r->response_date)),
@@ -518,7 +545,7 @@ class CaseFile extends Model
     public static function datosParaPlanilla(string $trackingCode): array
     {
         $case = self::with(['citizen', 'claimType', 'respondents.respondentType'])
-            ->where('tracking_code', $trackingCode)
+            ->where(fn ($q) => $q->where('tracking_code', $trackingCode)->orWhere('case_number', $trackingCode))
             ->firstOrFail();
 
         return [
@@ -564,9 +591,9 @@ class CaseFile extends Model
                 return ['error' => "Un expediente en {$actual->name} no puede pasar a ese estatus."];
             }
 
-            $deadline = $e->data_confirmation_deadline ? Carbon::parse($e->data_confirmation_deadline)->endOfDay() : null;
-            if ($actual->code === 'RECEIVED' && in_array($destino, ['PROCESSING', 'IN_REVIEW'], true) && $deadline && now()->lte($deadline) && empty($e->data_confirmed_at) && ! $ignorarLapsoConfirmacion) {
-                return ['error' => 'El denunciante tiene un lapso activo de anticipación para confirmar o rectificar sus datos que vence el '.$deadline->format('d/m/Y').'. Para formalizar excepcionalmente antes de dicho vencimiento, marque la confirmación correspondiente en el formulario.'];
+            // Regla del sistema: No se valora si falta documentación
+            if ($destino === 'VALUATION' && ! $e->physical_docs_submitted && empty($d['documentacion_completa'])) {
+                return ['error' => 'No se valora si falta documentación. Confirme primero los datos y la consignación completa de los recaudos físicos.'];
             }
 
             $nuevo = $estatus->firstWhere('code', $destino);
@@ -575,45 +602,73 @@ class CaseFile extends Model
             }
 
             $cambios = ['status_id' => $nuevo->id];
-            if (in_array($destino, ['PROCESSING', 'IN_REVIEW'], true) && ! $e->protocolized_at) {
+            if (in_array($destino, ['PROCESSING', 'VALUATION', 'IN_REVIEW'], true) && ! $e->protocolized_at) {
                 $cambios += ['protocolized_at' => now(), 'received_by' => $user->id];
             }
-            if ($actual->code === 'SUBSANATION' && $destino === 'PROCESSING') {
-                $cambios['subsanation_completed_at'] = now();
+            if ($destino === 'VALUATION' && ! empty($d['documentacion_completa']) && ! $e->physical_docs_submitted) {
+                $cambios['physical_docs_submitted'] = true;
+                $cambios['physical_docs_date'] = now()->toDateString();
             }
-            if ($destino === 'SUBSANATION') {
-                $diasHabiles = (int) ($d['subsanation_days'] ?? 5);
-                $cambios += [
-                    'subsanation_started_at' => now(),
-                    'subsanation_deadline' => DacEstados::sumarDiasHabiles(now(), $diasHabiles)->toDateString(),
-                    'subsanation_completed_at' => null,
-                    'subsanation_missing_docs' => $d['subsanation_missing_docs'] ?? $e->subsanation_missing_docs,
-                ];
+            if (! empty($d['valuation_report_path'])) {
+                $cambios['valuation_report_path'] = $d['valuation_report_path'];
+                $cambios['valuation_report_name'] = $d['valuation_report_name'] ?? 'Informe de Valoración';
+                $cambios['valuation_report_generated_at'] = now();
             }
 
             $unidadNombre = null;
-            if ($destino === 'REFERRED') {
-                $unidadNombre = DB::table('referral_unit')->where('id', $d['referral_unit_id'])->value('name');
+            if (in_array($destino, ['REMITTED', 'REFERRED'], true)) {
+                $unidadNombre = ! empty($d['referral_unit_id'])
+                    ? DB::table('referral_unit')->where('id', $d['referral_unit_id'])->value('name')
+                    : ($d['assigned_area'] ?? $e->assigned_area);
+
                 $cambios += [
-                    'referral_unit_id' => $d['referral_unit_id'],
-                    'assigned_unit_id' => $d['referral_unit_id'],
+                    'referral_unit_id' => $d['referral_unit_id'] ?? $e->referral_unit_id,
+                    'assigned_unit_id' => $d['referral_unit_id'] ?? $e->assigned_unit_id,
                     'referred_at' => now(),
                     'referred_by' => $user->id,
                     'referral_letter_url' => $d['referral_letter_url'] ?? null,
+                    'assigned_area' => $d['assigned_area'] ?? $unidadNombre ?? $e->assigned_area,
+                    'assigned_cargo' => $d['assigned_cargo'] ?? $e->assigned_cargo,
+                    'assigned_figura' => $d['assigned_figura'] ?? $e->assigned_figura,
+                    'assigned_funcionario_id' => $d['assigned_funcionario_id'] ?? $e->assigned_funcionario_id,
+                    'assigned_funcionario_nombre' => $d['assigned_funcionario_nombre'] ?? $e->assigned_funcionario_nombre,
+                    'assigned_user_id' => $d['assigned_user_id'] ?? $e->assigned_user_id,
+                    'assigned_at' => now(),
+                    'assigned_by' => $user->id,
+                    'assignment_notes' => $d['assignment_notes'] ?? $d['nota'] ?? $e->assignment_notes,
                     'deriv_scope' => 'Competencia de la Contraloría del Municipio Páez',
-                    'deriv_dest_type' => $unidadNombre === 'Unidad de Auditoría Interna (UAI)' ? 'Unidad de Auditoría Interna' : 'Contraloría del Municipio Páez',
-                    'deriv_unit' => $unidadNombre,
+                    'deriv_dest_type' => 'Contraloría del Municipio Páez',
+                    'deriv_unit' => $d['assigned_area'] ?? $unidadNombre,
                     'deriv_office_date' => now()->toDateString(),
                     'deriv_letter_url' => $d['referral_letter_url'] ?? null,
                 ];
             }
 
+            if ($destino === 'DERIVED') {
+                $ambito = $d['deriv_dest_type'] ?? 'Contraloría del Municipio Páez';
+                $cambios += [
+                    'referred_at' => now(),
+                    'referred_by' => $user->id,
+                    'deriv_scope' => $ambito,
+                    'deriv_dest_type' => $ambito,
+                    'deriv_unit' => $d['deriv_unit'] ?? null,
+                    'deriv_external_entity' => $d['deriv_external_entity'] ?? null,
+                    'deriv_office_number' => $d['deriv_office_number'] ?? null,
+                    'deriv_office_date' => $d['deriv_office_date'] ?? now()->toDateString(),
+                    'deriv_fundamento' => $d['deriv_fundamento'] ?? null,
+                    'deriv_letter_url' => $d['referral_letter_url'] ?? null,
+                ];
+            }
+
             if (in_array($destino, ['ARCHIVED', 'INVALIDATED'], true)) {
+                $causal = $d['closure_reason'] ?? $e->closure_reason;
+                $otroMotivo = ($causal === 'Otro motivo') ? trim((string) ($d['improcedencia_otro_motivo'] ?? '')) : null;
                 $cambios += [
                     'closure_auto_number' => $d['closure_auto_number'] ?? $e->closure_auto_number,
                     'closure_auto_date' => $d['closure_auto_date'] ?? now()->toDateString(),
                     'closure_auto_url' => $d['closure_auto_url'] ?? $e->closure_auto_url,
-                    'closure_reason' => $d['closure_reason'] ?? $e->closure_reason,
+                    'closure_reason' => $causal,
+                    'improcedencia_otro_motivo' => $otroMotivo,
                     'dac_approved' => $dacOk,
                     'dac_approved_by' => $dacOk ? ($d['dac_approved_by'] ?? $user->nombre) : null,
                     'dac_approved_at' => $dacOk ? now() : null,
@@ -625,17 +680,44 @@ class CaseFile extends Model
 
             $e->update($cambios);
 
-            if ($destino === 'REFERRED') {
+            if (in_array($destino, ['REMITTED', 'REFERRED', 'DERIVED'], true)) {
+                $ambitoRem = $destino === 'DERIVED'
+                    ? ($d['deriv_dest_type'] ?? 'Contraloría del Municipio Páez')
+                    : 'Competencia de la Contraloría del Municipio Páez';
+
                 CaseRemision::create([
                     'case_file_id' => $e->id,
                     'user_id' => $user->id,
-                    'ambito_competencia' => 'Competencia de la Contraloría del Municipio Páez',
-                    'ente_destino' => $unidadNombre === 'Unidad de Auditoría Interna (UAI)' ? 'Unidad de Auditoría Interna' : 'Contraloría del Municipio Páez',
-                    'unidad_interna' => $unidadNombre,
-                    'referral_unit_id' => $d['referral_unit_id'],
-                    'fecha_remision' => now()->toDateString(),
+                    'ambito_competencia' => $ambitoRem,
+                    'ente_destino' => $ambitoRem,
+                    'unidad_interna' => $destino === 'DERIVED' ? ($d['deriv_unit'] ?? null) : ($d['assigned_area'] ?? $unidadNombre),
+                    'ente_externo' => $destino === 'DERIVED' ? ($d['deriv_external_entity'] ?? null) : null,
+                    'referral_unit_id' => $d['referral_unit_id'] ?? null,
+                    'numero_oficio' => $d['deriv_office_number'] ?? null,
+                    'fecha_remision' => $d['deriv_office_date'] ?? now()->toDateString(),
+                    'fundamento_valoracion' => $d['deriv_fundamento'] ?? null,
                     'oficio_url' => $d['referral_letter_url'] ?? null,
                     'observacion' => $d['nota'],
+                ]);
+            }
+
+            if ($destino === 'INVALIDATED' && ! empty($d['notificar_improcedencia'])) {
+                $motivoTexto = ($cambios['closure_reason'] === 'Otro motivo' && ! empty($cambios['improcedencia_otro_motivo']))
+                    ? 'Otro motivo: '.$cambios['improcedencia_otro_motivo']
+                    : ($cambios['closure_reason'] ?? 'Improcedente');
+
+                CaseNotificacion::create([
+                    'case_file_id' => $e->id,
+                    'user_id' => $user->id,
+                    'response_type' => 'Auto de cierre / Improcedencia',
+                    'response_date' => now()->toDateString(),
+                    'referred_entity' => 'Contraloría del Municipio Páez',
+                    'response_text' => "Se declara improcedente el expediente {$e->case_number}. Causal: {$motivoTexto}. Notificado al Contralor(a) Municipal y al ciudadano denunciante.",
+                    'issued_by_name' => $user->nombre,
+                    'issued_by_cargo' => $user->cargo() ?? 'Dirección de Atención al Ciudadano',
+                    'notificacion_efectiva' => true,
+                    'medio_notificacion' => 'Sistema / Sede DAC',
+                    'fecha_notificacion' => now()->toDateString(),
                 ]);
             }
 
@@ -648,11 +730,16 @@ class CaseFile extends Model
                 'de' => $actual->code,
                 'a' => $destino,
                 'nota' => $d['nota'],
-                'unidad' => $destino === 'REFERRED' ? $unidadNombre : null,
-                'oficio' => $destino === 'REFERRED' ? ($d['referral_letter_url'] ?? null) : null,
-                'subsanacion_limite' => $destino === 'SUBSANATION' ? ($cambios['subsanation_deadline'] ?? null) : null,
+                'unidad' => in_array($destino, ['REMITTED', 'REFERRED'], true) ? ($d['assigned_area'] ?? $unidadNombre) : ($d['deriv_dest_type'] ?? null),
+                'responsable' => in_array($destino, ['REMITTED', 'REFERRED'], true) ? ($d['assigned_funcionario_nombre'] ?? null) : null,
+                'cargo' => in_array($destino, ['REMITTED', 'REFERRED'], true) ? ($d['assigned_cargo'] ?? null) : null,
+                'figura' => in_array($destino, ['REMITTED', 'REFERRED'], true) ? ($d['assigned_figura'] ?? null) : null,
+                'ambito' => $destino === 'DERIVED' ? ($d['deriv_dest_type'] ?? null) : null,
+                'oficio' => $d['referral_letter_url'] ?? null,
+                'informe_valoracion' => $d['valuation_report_name'] ?? null,
                 'auto_numero' => in_array($destino, ['ARCHIVED', 'INVALIDATED'], true) ? ($d['closure_auto_number'] ?? null) : null,
                 'causal' => $destino === 'INVALIDATED' ? ($d['closure_reason'] ?? null) : null,
+                'otro_motivo' => $destino === 'INVALIDATED' ? ($cambios['improcedencia_otro_motivo'] ?? null) : null,
             ]);
 
             return ['ok' => "Expediente actualizado a {$nuevo->name}."];
