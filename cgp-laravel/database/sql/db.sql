@@ -211,6 +211,7 @@ INSERT INTO cms_content_type (code, name) VALUES
     ('IMPORTANT_NOTICE', 'Aviso importante'),
     ('MISSION',          'Misión'),
     ('VISION',      'Visión'),
+    ('HISTORY',     'Historia'),
     ('ORG_CHART',   'Organigrama'),
     ('BULLETIN',    'Cartelera digital'),
     ('CITIZEN_GUIDE','Guía ciudadana');

@@ -1341,6 +1341,21 @@
                 <strong>Contexto del Trámite:</strong> <span id="texto-contexto-badge">—</span>
               </div>
 
+              <div id="aviso-carta-exposicion-denuncia" style="display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #1565c0; border-radius:6px; padding:12px 14px; margin-bottom:16px;">
+                <div style="font-size:0.84rem; color:#1e3a8a; line-height:1.45; flex:1; min-width:220px;">
+                  <strong>¿Necesita detallar más los hechos?</strong> Puede entregar físicamente una <strong>Carta de Exposición de Motivos</strong> (firmada y con huella dactilar) en la Contraloría dentro de los <strong>5 días hábiles</strong>.
+                </div>
+                <button type="button" class="btn btn-sm btn-primary fw-semibold" style="background:#1565c0; border-color:#1565c0; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;" onclick="abrirModalCartaExposicionDenuncia()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="16" y1="13" x2="8" y2="13"/>
+                    <line x1="16" y1="17" x2="8" y2="17"/>
+                  </svg>
+                  Ver indicaciones y ejemplo
+                </button>
+              </div>
+
               <div class="form-group">
                 <label class="form-label">
                   Narración Circunstanciada / Descripción del Requerimiento <span class="required" style="color:#1565c0;">*</span>
@@ -1354,35 +1369,37 @@
                 </div>
               </div>
 
-              <div class="form-group" style="margin-top:20px;">
-                <label class="form-label">
-                  ¿Esta situación irregular ya fue denunciada ante otro organismo?
-                  <span class="required" style="color:#1565c0;">*</span>
-                </label>
-                <div class="check-group" style="margin-top:8px;">
-                  <label class="check-item">
-                    <input type="radio" name="otra_instancia" value="si" onchange="toggleOtraInstancia('si')">
-                    <label>Sí</label>
+              <div id="bloque-otra-instancia" style="display:none;">
+                <div class="form-group" style="margin-top:20px;">
+                  <label class="form-label">
+                    ¿Esta situación irregular ya fue denunciada ante otro organismo?
+                    <span class="required" style="color:#1565c0;">*</span>
                   </label>
-                  <label class="check-item">
-                    <input type="radio" name="otra_instancia" value="no" onchange="toggleOtraInstancia('no')">
-                    <label>No</label>
-                  </label>
-                  <label class="check-item">
-                    <input type="radio" name="otra_instancia" value="no_se" onchange="toggleOtraInstancia('no_se')">
-                    <label>No sé</label>
-                  </label>
+                  <div class="check-group" style="margin-top:8px;">
+                    <label class="check-item">
+                      <input type="radio" name="otra_instancia" value="si" onchange="toggleOtraInstancia('si')">
+                      <label>Sí</label>
+                    </label>
+                    <label class="check-item">
+                      <input type="radio" name="otra_instancia" value="no" onchange="toggleOtraInstancia('no')">
+                      <label>No</label>
+                    </label>
+                    <label class="check-item">
+                      <input type="radio" name="otra_instancia" value="no_se" onchange="toggleOtraInstancia('no_se')">
+                      <label>No sé</label>
+                    </label>
+                  </div>
+                  <span class="error-msg" id="otra-inst-err">Debe indicar si la situación irregular ya fue denunciada ante otro organismo.</span>
                 </div>
-                <span class="error-msg" id="otra-inst-err">Debe indicar si la situación irregular ya fue denunciada ante otro organismo.</span>
-              </div>
 
-              <div class="form-group" id="campo-cual-instancia" style="display:none;">
-                <label class="form-label">
-                  ¿Ante cuál organismo o instancia? <span class="required" style="color:#1565c0;">*</span>
-                </label>
-                <input type="text" id="cual-instancia" class="form-control"
-                  placeholder="Nombre de la institución u organismo">
-                <span class="error-msg" id="cual-instancia-err">Especifique el organismo o instancia.</span>
+                <div class="form-group" id="campo-cual-instancia" style="display:none;">
+                  <label class="form-label">
+                    ¿Ante cuál organismo o instancia? <span class="required" style="color:#1565c0;">*</span>
+                  </label>
+                  <input type="text" id="cual-instancia" class="form-control"
+                    placeholder="Nombre de la institución u organismo">
+                  <span class="error-msg" id="cual-instancia-err">Especifique el organismo o instancia.</span>
+                </div>
               </div>
             </div>
 
@@ -1597,7 +1614,7 @@
                       <div class="resumen-valor" id="res-hechos" style="font-size:0.8rem;line-height:1.6;">—</div>
                     </div>
                   </div>
-                  <div class="col-12">
+                  <div class="col-12" id="res-bloque-otra-instancia" style="display:none;">
                     <div class="resumen-item">
                       <div class="resumen-etiqueta">¿Presentado ante otra instancia?</div>
                       <div class="resumen-valor" id="res-otra-instancia">—</div>
@@ -1676,35 +1693,32 @@
             
             <div style="text-align:center; margin-bottom:25px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
               <p style="font-size:0.88rem;color:#666;margin-bottom:8px; font-weight:bold;">Número de Expediente:</p>
-              <div style="position:relative; display:inline-block; max-width:100%;">
-                <div id="nro-expediente-display" style="background:#1a2340;color:#fff;display:inline-block;padding:8px 24px;
-                          border-radius:6px;font-size:1.2rem;font-weight:700;letter-spacing:2px;font-family:monospace;">
+              <div style="display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; max-width:100%;">
+                <div id="nro-expediente-display" style="background:#dc2626;color:#fff;display:inline-block;padding:8px 24px;
+                          border-radius:6px;font-size:1.2rem;font-weight:700;letter-spacing:2px;font-family:monospace;
+                          box-shadow:0 4px 12px rgba(220,38,38,0.22);">
                   CMP-DAC-D-01-26-019
                 </div>
-                <div class="aviso-codigo-flotante" style="margin-top:10px; background:#fef2f2; border:1.5px solid #dc2626; color:#dc2626; padding:7px 12px; border-radius:6px; font-size:0.8rem; font-weight:700; text-align:left; box-shadow:0 4px 12px rgba(220,38,38,0.12);">
-                  <i class="fa-solid fa-circle-exclamation me-1"></i>
-                  No pierda este código, con él puede consultar su trámite.
-                </div>
+                <button type="button" id="btn-info-codigo-expediente" onclick="abrirModalAvisoCodigo()"
+                        title="Haz clic para ver información sobre este código"
+                        style="background:#fef2f2; border:1.5px solid #dc2626; color:#dc2626; padding:8px 14px; border-radius:6px;
+                               font-size:0.84rem; font-weight:700; display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+                               box-shadow:0 2px 8px rgba(220,38,38,0.12); transition:background-color 0.15s ease;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                  </svg>
+                  <span>Información</span>
+                </button>
               </div>
             </div>
-            <style>
-              @media (min-width: 768px) {
-                .aviso-codigo-flotante {
-                  position: absolute;
-                  left: calc(100% + 14px);
-                  top: 50%;
-                  transform: translateY(-50%);
-                  margin-top: 0 !important;
-                  width: 245px;
-                }
-              }
-            </style>
 
             <!-- BANNER REGLA DE NEGOCIO: 5 DÍAS HÁBILES IMPRORROGABLES -->
             <div id="banner-lapso-confirmacion-exito" style="background:#f0f7ff; border:1px solid #bfdbfe; border-left:4px solid #1d4ed8; border-radius:8px; padding:16px 20px; margin-bottom:24px; text-align:justify;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
                 <strong style="color:#1e40af; font-size:0.96rem;">Lapso de Comparecencia para Confirmación de Datos</strong>
-                <span class="badge bg-danger" id="badge-lapso-dias" style="font-size:0.82rem; padding:5px 10px;">5 Días Hábiles Improrrogables</span>
+                <span class="badge bg-primary" id="badge-lapso-dias" style="background-color:#1565c0 !important; font-size:0.82rem; padding:5px 10px;">5 Días Hábiles Improrrogables</span>
               </div>
               <p style="font-size:0.88rem; color:#1e3a8a; margin:0 0 8px 0; text-align:justify;">
                 Dispone de un lapso de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> (hasta el <strong id="lapso-fecha-display">—</strong>) para presentarse en la sede de la <strong>Contraloría del Municipio Páez</strong> a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias. <strong>Lo ideal es entregar todo cuanto antes.</strong>
@@ -1822,7 +1836,7 @@
                 <div class="print-label">Narración Circunstanciada:</div>
                 <div class="print-val" id="print-hechos" style="text-align:justify; white-space: pre-wrap;">—</div>
               </div>
-              <div class="print-row">
+              <div class="print-row" id="print-fila-otra-instancia" style="display:none;">
                 <div class="print-label">¿Presentado ante otra instancia?</div>
                 <div class="print-val" id="print-otra-instancia">—</div>
               </div>
@@ -1954,6 +1968,173 @@
         <div class="modal-footer" style="background: #f7f9fd; border-top: 1px solid #eef1f7; padding: 12px 20px; justify-content: flex-end;">
           <button type="button" class="btn btn-primary" data-bs-dismiss="modal" style="background: #1565c0; border-color: #1565c0; font-size: 0.88rem; font-weight: 600; padding: 7px 22px; border-radius: 6px;">
             Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FLOTANTE: AVISO IMPORTANTE SOBRE EL CÓDIGO DE EXPEDIENTE -->
+  <div class="modal fade" id="modalAvisoCodigoExpediente" tabindex="-1" aria-labelledby="modalAvisoCodigoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border: none; border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.22); overflow: hidden;">
+        <div class="modal-header" style="background: #dc2626; color: #fff; padding: 16px 20px; border-bottom: 3px solid #991b1b;">
+          <h5 class="modal-title" id="modalAvisoCodigoLabel" style="font-size: 1.05rem; font-weight: bold; display: flex; align-items: center; gap: 9px; margin: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            Información del Código de Expediente
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" style="padding: 22px 20px; background: #ffffff; color: #333;">
+          <div style="text-align:center; margin-bottom:16px;">
+            <span style="display:block; font-size:0.78rem; color:#64748b; font-weight:600; margin-bottom:6px;">Su código asignado es:</span>
+            <span id="modal-codigo-expediente-valor" style="display:inline-block; background:#dc2626; color:#fff; padding:6px 18px; border-radius:6px; font-family:monospace; font-weight:700; font-size:1.05rem; letter-spacing:1.5px;">—</span>
+          </div>
+          <div style="background:#fef2f2; border:1.5px solid #dc2626; border-radius:8px; padding:14px 16px; color:#991b1b; font-size:0.92rem; font-weight:700; text-align:center; margin-bottom:12px;">
+            No pierda este código, con él puede consultar su trámite.
+          </div>
+          <p style="font-size:0.86rem; color:#475569; line-height:1.55; margin:0; text-align:justify;">
+            Guarde o anote este número de expediente en un lugar seguro. Podrá utilizarlo en cualquier momento en la sección <strong>Consultar Estado de Trámite</strong> para verificar el avance y las observaciones de su solicitud, así como al acudir presencialmente a la Contraloría del Municipio Páez.
+          </p>
+        </div>
+        <div class="modal-footer" style="background: #f7f9fd; border-top: 1px solid #eef1f7; padding: 12px 20px; justify-content: flex-end;">
+          <button type="button" class="btn btn-danger fw-semibold" data-bs-dismiss="modal" style="background:#dc2626; border-color:#dc2626; font-size: 0.88rem; padding: 7px 22px; border-radius: 6px;">
+            Entendido
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL FLOTANTE: CARTA DE EXPOSICIÓN DE MOTIVOS (SOLO TRÁMITE DE DENUNCIA EN DESCRIPCIÓN DE LOS HECHOS) -->
+  <div class="modal fade" id="modalCartaExposicionDenuncia" tabindex="-1" aria-labelledby="modalCartaExposicionLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+      <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 16px 36px rgba(0,0,0,0.24); overflow: hidden;">
+        <div class="modal-header" style="background: #0f2340; color: #fff; padding: 15px 20px; border-bottom: 3px solid #1565c0;">
+          <h5 class="modal-title" id="modalCartaExposicionLabel" style="font-size: 1.05rem; font-weight: bold; display: flex; align-items: center; gap: 9px; margin: 0;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            Carta de Exposición de Motivos — Indicaciones y Ejemplo
+          </h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body" style="padding: 22px 20px; background: #f8fafc; color: #333;">
+
+          <div style="background: #e8f4fd; border-left: 4px solid #1565c0; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px;">
+            <strong style="color: #0d47a1; display: block; margin-bottom: 6px; font-size: 0.94rem;">
+              Entrega física opcional para ampliar la descripción de los hechos
+            </strong>
+            <p style="margin: 0; font-size: 0.88rem; color: #1e3a5f; line-height: 1.55; text-align: justify;">
+              Si necesita plasmar los hechos con mayor amplitud, además del resumen en este formulario, <strong>puede entregar físicamente una Carta de Exposición de Motivos</strong> donde podrá ser más extenso al redactar su denuncia. Este documento debe estar <strong>debidamente firmado</strong> y contener su <strong>huella dactilar</strong>.
+            </p>
+          </div>
+
+          <div style="background: #fff8e1; border: 1px solid #ffe082; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.86rem; color: #78350f; text-align: justify;">
+            <strong>Plazo de consignación presencial:</strong>
+            Esta Carta de Exposición de Motivos debe llevarla físicamente a la sede de la <strong>Contraloría del Municipio Páez</strong> dentro de los <strong>cinco (5) días hábiles</strong> siguientes al registro de su denuncia.
+          </div>
+
+          <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
+            <h6 style="font-size: 0.9rem; font-weight: 700; color: #0f2340; margin-bottom: 8px;">
+              Diferencia de encabezado y pie de página según quien denuncia:
+            </h6>
+            <ul style="font-size: 0.84rem; line-height: 1.6; color: #475569; margin: 0; padding-left: 18px; text-align: justify;">
+              <li style="margin-bottom: 5px;">
+                <strong>Persona Natural:</strong> Debe utilizar un encabezado oficial tradicional (por ejemplo: <em>República Bolivariana de Venezuela, Estado Portuguesa, Municipio Páez</em>) como se muestra en el ejemplo inferior, junto con sus datos de contacto en el pie de página.
+              </li>
+              <li>
+                <strong>Comuna u otro Ente / Institución:</strong> Puede <strong>personalizar el encabezado y pie de página</strong> del documento utilizando su propio membrete institucional o comunal (nombre de la comuna o ente, R.I.F., código SITUR, dirección y sello correspondiente).
+              </li>
+            </ul>
+          </div>
+
+          <div style="background: #ffffff; border: 2px dashed #b0bec5; border-radius: 10px; padding: 18px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display: inline-block; font-size: 0.74rem; font-weight: 700; color: #1565c0; background: #e8f4fd; border: 1px solid #bfdbfe; border-radius: 20px; padding: 3px 12px; margin-bottom: 12px;">
+              EJEMPLO PARA PERSONA NATURAL (CON FIRMA Y HUELLA DACTILAR)
+            </div>
+
+            <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 22px 26px; box-shadow: 0 6px 14px rgba(0,0,0,0.08); text-align: left; font-size: 0.76rem; color: #334155; line-height: 1.55;">
+              <div style="text-align: center; font-weight: 700; color: #0f2340; font-size: 0.78rem; letter-spacing: 0.3px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px;">
+                REPÚBLICA BOLIVARIANA DE VENEZUELA<br>
+                ESTADO PORTUGUESA · MUNICIPIO PÁEZ<br>
+                <span style="font-size: 0.66rem; font-weight: 500; color: #64748b;">(En caso de Comuna u otro ente, puede personalizar aquí su propio encabezado)</span>
+              </div>
+
+              <div style="text-align: right; color: #64748b; font-size: 0.7rem; margin-bottom: 10px;">
+                Acarigua, [día] de [mes] de [año]
+              </div>
+
+              <div style="font-weight: 700; color: #0f2340; margin-bottom: 10px;">
+                Ciudadano(a):<br>
+                Contralor(a) del Municipio Páez<br>
+                Oficina de Atención al Ciudadano (OAC)<br>
+                <span style="font-size: 0.7rem; color: #64748b; font-weight: normal;">Su Despacho. —</span>
+              </div>
+
+              <div style="font-weight: 700; color: #1565c0; margin-bottom: 8px;">
+                Asunto: Carta de Exposición de Motivos
+              </div>
+
+              <div style="text-align: justify; margin-bottom: 10px;">
+                Quien suscribe, <strong>[Nombres y Apellidos completos]</strong>, mayor de edad, titular de la Cédula de Identidad N° <strong>V-XX.XXX.XXX</strong>, domiciliado(a) en <strong>[Dirección de habitación]</strong>, Municipio Páez, Estado Portuguesa, ante usted respetuosamente acudo para exponer de manera amplia y detallada los hechos presuntamente irregulares ocurridos en fecha <strong>[dd/mm/aaaa]</strong>, en <strong>[lugar, dependencia u organismo]</strong>, consistentes en: <em>[narración extensa y pormenorizada de los hechos, responsables y soportes]</em>.
+              </div>
+
+              <div style="text-align: justify; margin-bottom: 12px;">
+                Consigno la presente exposición de motivos dentro del lapso de cinco (5) días hábiles establecido ante la Contraloría del Municipio Páez para los fines legales consiguientes.
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: flex-end; padding: 10px 14px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; margin-bottom: 12px;">
+                <div style="flex: 1; text-align: center; padding-right: 15px;">
+                  <div style="height: 40px; display: flex; align-items: flex-end; justify-content: center;">
+                    <span style="font-family: cursive; font-size: 1.1rem; color: #0d47a1; font-weight: 600;">Firma del Denunciante</span>
+                  </div>
+                  <div style="border-top: 1.5px solid #334155; margin-top: 4px; padding-top: 4px; font-size: 0.67rem; line-height: 1.3;">
+                    <strong>FIRMA AUTÓGRAFA</strong><br>
+                    C.I.: V-XX.XXX.XXX<br>
+                    Teléfono: 04XX-XXXXXXX
+                  </div>
+                </div>
+
+                <div style="width: 110px; text-align: center; border-left: 1px dashed #cbd5e1; padding-left: 15px;">
+                  <div style="width: 54px; height: 64px; margin: 0 auto; background: #fff; border: 1.5px solid #0d47a1; border-radius: 6px; display: flex; align-items: center; justify-content: center;">
+                    <svg width="36" height="48" viewBox="0 0 24 24" fill="none" stroke="#0d47a1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.85;">
+                      <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+                      <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+                      <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+                      <path d="M2 12a10 10 0 0 1 18-6"/>
+                      <path d="M2 16h.01"/>
+                      <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+                      <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+                      <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+                      <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+                    </svg>
+                  </div>
+                  <div style="margin-top: 4px; font-size: 0.63rem; font-weight: 700; color: #0d47a1; text-transform: uppercase;">
+                    HUELLA DACTILAR<br>
+                    <span style="font-size: 0.56rem; color: #64748b; font-weight: normal;">(Pulgar Derecho)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="border-top: 1px solid #e2e8f0; padding-top: 7px; text-align: center; font-size: 0.65rem; color: #64748b;">
+                Dirección de contacto · Teléfono · Correo electrónico<br>
+                <em>(Comunas o entes pueden usar su propio pie de página institucional)</em>
+              </div>
+            </div>
+          </div>
+
+        </div>
+        <div class="modal-footer" style="background: #f7f9fd; border-top: 1px solid #eef1f7; padding: 12px 20px; justify-content: flex-end;">
+          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" style="background: #1565c0; border-color: #1565c0; font-size: 0.88rem; font-weight: 600; padding: 7px 22px; border-radius: 6px;">
+            Entendido, continuar con la descripción
           </button>
         </div>
       </div>
@@ -4003,15 +4184,18 @@
       if (contSenaladoNoAplica) contSenaladoNoAplica.style.display = 'none';
       contEvidenciaWrapper.style.display = 'block';
       if (contEvidenciaNoAplica) contEvidenciaNoAplica.style.display = 'none';
+      window._cartaExposicionMostradaEnPaso4 = false;
+      if (typeof actualizarBloqueOtraInstancia === 'function') actualizarBloqueOtraInstancia();
+      if (typeof actualizarPanelCartaExposicion === 'function') actualizarPanelCartaExposicion(false);
 
       if (tipo === 'denuncia') {
         bloqueConsulta.style.display = 'block';
         const consulta = document.querySelector('input[name="es_consulta"]:checked');
         if (consulta && consulta.value === 'si') bloqueProyecto.style.display = 'block';
-        textoNotaEvidencia.innerHTML = 'Cargue los documentos uno por uno, en el orden que se muestra a continuación. <strong>Para las denuncias, adjuntar evidencias probatorias es de carácter obligatorio.</strong>';
+        textoNotaEvidencia.innerHTML = 'Cargue los documentos uno por uno, en el orden que se muestra a continuación. <strong>Para las denuncias, la copia de la C.I. del denunciante es obligatoria;</strong> los demás documentos puede omitirlos según su criterio.';
       }
       else if (tipo === 'queja') {
-        textoNotaEvidencia.innerHTML = 'Cargue los documentos uno por uno, en el orden que se muestra a continuación. <strong>Para las quejas, la copia de la C.I. del denunciante y la carta de exposición de motivo son obligatorias;</strong> los demás documentos puede omitirlos según su criterio.';
+        textoNotaEvidencia.innerHTML = 'Cargue los documentos uno por uno, en el orden que se muestra a continuación. <strong>Para las quejas, la copia de la C.I. del denunciante es obligatoria;</strong> los demás documentos puede omitirlos según su criterio.';
       }
       else if (tipo === 'reclamo') {
         contSenaladoWrapper.style.display = 'none';
@@ -4285,8 +4469,8 @@
           financiador: val('proy-financiador'), situr: val('proy-situr'),
         },
         narracion: val('narracion'),
-        otra_instancia: radio('otra_instancia'),
-        cual_instancia: radio('otra_instancia') === 'si' ? val('cual-instancia') : null,
+        otra_instancia: radio('tipo_tramite') === 'denuncia' ? radio('otra_instancia') : null,
+        cual_instancia: (radio('tipo_tramite') === 'denuncia' && radio('otra_instancia') === 'si') ? val('cual-instancia') : null,
         acepta_declaracion: true,
       };
 
@@ -4356,8 +4540,27 @@
       mostrarPlanillaConfirmacion(json);
     };
 
+    function abrirModalAvisoCodigo() {
+      const codigo = document.getElementById('nro-expediente-display')?.textContent || '—';
+      const elValor = document.getElementById('modal-codigo-expediente-valor');
+      if (elValor) elValor.textContent = codigo;
+      const modalEl = document.getElementById('modalAvisoCodigoExpediente');
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    }
+
+    function abrirModalCartaExposicionDenuncia() {
+      const modalEl = document.getElementById('modalCartaExposicionDenuncia');
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    }
+
     function mostrarPlanillaConfirmacion(json) {
       document.getElementById('nro-expediente-display').textContent = json.case_number;
+      const modalCodigoValor = document.getElementById('modal-codigo-expediente-valor');
+      if (modalCodigoValor) modalCodigoValor.textContent = json.case_number;
       document.getElementById('btn-descargar-planilla').href = json.planilla_url;
       if (document.getElementById('lapso-dias-display')) {
         document.getElementById('lapso-dias-display').textContent = json.dias_confirmacion || 5;
@@ -4459,17 +4662,23 @@
 
       // Hechos
       document.getElementById('print-hechos').textContent = document.getElementById('narracion').value || '';
-      const instaRadio = document.querySelector('input[name="otra_instancia"]:checked');
-      if (instaRadio) {
-        if (instaRadio.value === 'si') {
-          document.getElementById('print-otra-instancia').textContent = `Denunciada previamente en: ${document.getElementById('cual-instancia').value || 'Organismo no especificado'}`;
-        } else if (instaRadio.value === 'no_se') {
-          document.getElementById('print-otra-instancia').textContent = 'No sabe si ha sido denunciada ante otro organismo';
+      const filaOtraPrint = document.getElementById('print-fila-otra-instancia');
+      if (tipoTramite === 'denuncia') {
+        if (filaOtraPrint) filaOtraPrint.style.display = '';
+        const instaRadio = document.querySelector('input[name="otra_instancia"]:checked');
+        if (instaRadio) {
+          if (instaRadio.value === 'si') {
+            document.getElementById('print-otra-instancia').textContent = `Denunciada previamente en: ${document.getElementById('cual-instancia').value || 'Organismo no especificado'}`;
+          } else if (instaRadio.value === 'no_se') {
+            document.getElementById('print-otra-instancia').textContent = 'No sabe si ha sido denunciada ante otro organismo';
+          } else {
+            document.getElementById('print-otra-instancia').textContent = 'Trámite originario (No se ha presentado ante otro organismo)';
+          }
         } else {
-          document.getElementById('print-otra-instancia').textContent = 'Trámite originario (No se ha presentado ante otro organismo)';
+          document.getElementById('print-otra-instancia').textContent = 'No indicó';
         }
       } else {
-        document.getElementById('print-otra-instancia').textContent = 'No indicó';
+        if (filaOtraPrint) filaOtraPrint.style.display = 'none';
       }
       document.getElementById('print-fecha').textContent = new Date().toLocaleDateString();
 

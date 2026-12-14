@@ -822,6 +822,16 @@ function mostrarPaso(numeroPaso) {
         }, 500);
     }
 
+    // Si es el paso 4 (descripción de los hechos), ajustar bloques exclusivos de denuncia
+    if (numeroPaso === 4) {
+        if (typeof actualizarBloqueOtraInstancia === 'function') {
+            actualizarBloqueOtraInstancia();
+        }
+        if (typeof actualizarPanelCartaExposicion === 'function') {
+            actualizarPanelCartaExposicion(false);
+        }
+    }
+
     // Actualizar barra de progreso
     document.querySelectorAll('.paso-item').forEach(function (item) {
         var n = parseInt(item.dataset.paso, 10);
@@ -1234,15 +1244,17 @@ function validarPaso(numeroPaso) {
             errores.push('Narración de los Hechos (mínimo 50 caracteres)');
             marcarError('narracion', 'narracion-err');
         }
-        // ¿Presentada ante otra instancia / organismo?
-        var otraInst = document.querySelector('input[name="otra_instancia"]:checked');
-        if (!otraInst) {
-            errores.push('Indicar si la situación irregular ya fue denunciada ante otro organismo');
-            document.getElementById('otra-inst-err').classList.add('visible');
-        } else if (otraInst.value === 'si') {
-            if (document.getElementById('cual-instancia').value.trim().length < 3) {
-                errores.push('Nombre del organismo o instancia anterior');
-                marcarError('cual-instancia', 'cual-instancia-err');
+        // ¿Presentada ante otra instancia / organismo? (Solo aplica cuando el trámite es denuncia)
+        if (esTramiteDenuncia()) {
+            var otraInst = document.querySelector('input[name="otra_instancia"]:checked');
+            if (!otraInst) {
+                errores.push('Indicar si la situación irregular ya fue denunciada ante otro organismo');
+                document.getElementById('otra-inst-err').classList.add('visible');
+            } else if (otraInst.value === 'si') {
+                if (document.getElementById('cual-instancia').value.trim().length < 3) {
+                    errores.push('Nombre del organismo o instancia anterior');
+                    marcarError('cual-instancia', 'cual-instancia-err');
+                }
             }
         }
     }
@@ -1437,6 +1449,46 @@ function actualizarEdadComputada(inputFecha) {
    LÓGICA CONDICIONAL DEL FORMULARIO
    ═══════════════════════════════════════════════════════════ */
 
+/** Indica si el tipo de trámite seleccionado actualmente es denuncia. */
+function esTramiteDenuncia() {
+    var r = document.querySelector('input[name="tipo_tramite"]:checked');
+    return !!(r && r.value === 'denuncia');
+}
+
+/** Muestra la pregunta de otro organismo únicamente cuando el trámite es denuncia. */
+function actualizarBloqueOtraInstancia() {
+    var bloque = document.getElementById('bloque-otra-instancia');
+    var campoInstancia = document.getElementById('campo-cual-instancia');
+    var esDenuncia = esTramiteDenuncia();
+    if (bloque) bloque.style.display = esDenuncia ? 'block' : 'none';
+    if (!esDenuncia) {
+        document.querySelectorAll('input[name="otra_instancia"]').forEach(function (r) { r.checked = false; });
+        var cualEl = document.getElementById('cual-instancia');
+        if (cualEl) {
+            cualEl.value = '';
+            cualEl.classList.remove('invalid');
+        }
+        if (campoInstancia) campoInstancia.style.display = 'none';
+        var errOtra = document.getElementById('otra-inst-err');
+        if (errOtra) errOtra.classList.remove('visible');
+        var errCual = document.getElementById('cual-instancia-err');
+        if (errCual) errCual.classList.remove('visible');
+    }
+}
+
+/** Muestra el botón y (una primera vez al llegar a Descripción de los hechos) la ventana flotante de Carta de Exposición de Motivos solo en Denuncia. */
+function actualizarPanelCartaExposicion(autoAbrir) {
+    var esDenuncia = esTramiteDenuncia();
+    var panel = document.getElementById('aviso-carta-exposicion-denuncia');
+    if (panel) panel.style.display = esDenuncia ? 'flex' : 'none';
+    if (esDenuncia && autoAbrir && !window._cartaExposicionMostradaEnPaso4) {
+        window._cartaExposicionMostradaEnPaso4 = true;
+        if (typeof abrirModalCartaExposicionDenuncia === 'function') {
+            abrirModalCartaExposicionDenuncia();
+        }
+    }
+}
+
 /**
  * Reacciona al cambio del tipo de trámite (radio).
  * Muestra u oculta la pregunta de consulta popular.
@@ -1445,6 +1497,9 @@ function actualizarEdadComputada(inputFecha) {
 function onTipoTramiteChange(radio) {
     var bloque = document.getElementById('bloque-consulta-popular');
     bloque.style.display = (radio.value === 'denuncia') ? 'block' : 'none';
+    window._cartaExposicionMostradaEnPaso4 = false;
+    actualizarBloqueOtraInstancia();
+    actualizarPanelCartaExposicion(false);
     document.getElementById('tipo-tramite-err').classList.remove('visible');
     radio.closest('.tramite-card').parentElement.querySelectorAll('.tramite-card').forEach(function (c) {
         c.style.borderColor = '';
@@ -1731,7 +1786,7 @@ var EVIDENCIAS_ITEMS = [
     { valor: 'ci_denunciante', etiqueta: 'Imagen de la C.I. del denunciante', opcional: false, tipo: 'imagen',
       nota: 'Adjunte una copia legible de su cédula de identidad (ambas caras) o de su pasaporte vigente. <strong>Formatos admitidos: PDF, PNG, JPG.</strong>',
       ejemplo: 'ci' },
-    { valor: 'carta_exposicion', etiqueta: 'Carta de exposición de motivo', opcional: false, tipo: 'imagen',
+    { valor: 'carta_exposicion', etiqueta: 'Carta de exposición de motivo', opcional: true, tipo: 'imagen',
       nota: 'Carta firmada en la que expone los motivos de su trámite. Puede adjuntarla en PDF, Word o imagen. <strong>Formatos admitidos: PDF, PNG, JPG.</strong>',
       ejemplo: 'testimonio' },
     // Documentos que el denunciante puede omitir
@@ -2180,18 +2235,25 @@ function poblarResumen() {
         bloqueProy.style.display = 'none';
     }
 
-    var otra = document.querySelector('input[name="otra_instancia"]:checked');
-    var textoOtra = '—';
-    if (otra) {
-        if (otra.value === 'si') {
-            textoOtra = 'Sí — ' + (document.getElementById('cual-instancia').value.trim() || 'organismo no especificado');
-        } else if (otra.value === 'no_se') {
-            textoOtra = 'No sé';
-        } else {
-            textoOtra = 'No';
+    var bloqueOtraRes = document.getElementById('res-bloque-otra-instancia');
+    if (esTramiteDenuncia()) {
+        if (bloqueOtraRes) bloqueOtraRes.style.display = '';
+        var otra = document.querySelector('input[name="otra_instancia"]:checked');
+        var textoOtra = '—';
+        if (otra) {
+            if (otra.value === 'si') {
+                textoOtra = 'Sí — ' + (document.getElementById('cual-instancia').value.trim() || 'organismo no especificado');
+            } else if (otra.value === 'no_se') {
+                textoOtra = 'No sé';
+            } else {
+                textoOtra = 'No';
+            }
         }
+        document.getElementById('res-otra-instancia').textContent = textoOtra;
+    } else {
+        if (bloqueOtraRes) bloqueOtraRes.style.display = 'none';
+        document.getElementById('res-otra-instancia').textContent = '—';
     }
-    document.getElementById('res-otra-instancia').textContent = textoOtra;
 
     // Las tarjetas de señalado y evidencias solo aplican a ciertos trámites
     document.getElementById('rev-card-senalado').style.display = pasoAplica(3) ? '' : 'none';
@@ -2312,6 +2374,9 @@ function nuevaSolicitud() {
 
     // Restaurar visibilidad de bloques condicionales
     document.getElementById('bloque-consulta-popular').style.display = 'none';
+    window._cartaExposicionMostradaEnPaso4 = false;
+    actualizarBloqueOtraInstancia();
+    actualizarPanelCartaExposicion(false);
     document.getElementById('campo-cual-instancia').style.display = 'none';
     document.getElementById('bloque-proyecto-consulta').style.display = 'none';
     var avisoMenorEdadReset = document.getElementById('aviso-menor-edad');

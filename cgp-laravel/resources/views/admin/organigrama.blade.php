@@ -145,7 +145,6 @@
   </div>
 </div>
 
-{{-- Selector visual del Organigrama --}}
 <div class="card border-0 shadow-sm mb-4">
   <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
     <span>Esquema jerárquico del portal (Toca cualquier cargo para editarlo)</span>

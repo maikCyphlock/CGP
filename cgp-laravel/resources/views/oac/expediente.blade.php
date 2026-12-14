@@ -1694,7 +1694,7 @@
         @csrf
         <div class="modal-header bg-primary text-white">
           <h5 class="modal-title fw-bold" id="modalConfirmacionDatosLabel">
-            <i class="fa-solid fa-user-check me-2"></i>Confirmación de Datos en Sede
+            Confirmación de Datos en Sede
           </h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
@@ -1703,11 +1703,13 @@
             Marque la validación presencial de identidad y las evidencias consignadas por el ciudadano. Lo que confirme aquí se reflejará en <strong>Consultar trámite</strong>.
           </p>
 
-          <div class="form-check p-3 rounded border bg-light mb-3">
-            <input class="form-check-input" type="checkbox" name="identidad_validada" id="conf_identidad_validada" value="1" @checked($e->data_confirmation_identity_valid)>
-            <label class="form-check-label fw-bold text-dark" for="conf_identidad_validada">
-              Identidad validada (presencial en sede)
-            </label>
+          <div class="p-3 rounded border bg-light mb-3">
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" name="identidad_validada" id="conf_identidad_validada" value="1" @checked($e->data_confirmation_identity_valid)>
+              <label class="form-check-label fw-bold text-dark" for="conf_identidad_validada">
+                Identidad validada (presencial en sede)
+              </label>
+            </div>
           </div>
 
           <div class="mb-3">

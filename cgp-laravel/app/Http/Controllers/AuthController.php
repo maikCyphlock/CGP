@@ -112,7 +112,7 @@ class AuthController extends Controller
         ]);
 
         if ($rolElegido === 'web' && $user->puede('CMS')) {
-            return redirect()->route('admin.contenidos.index');
+            return redirect()->route('admin.inicio');
         }
 
         return redirect()->intended(route("$mod.inicio"));

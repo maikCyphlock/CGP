@@ -261,9 +261,10 @@ class CaseFile extends Model
                 $existingCitizen
             );
 
-            $otraInstVal = $d['otra_instancia'] ?? 'no';
-            $isOtraInstanciaSi = ($otraInstVal === 'si' || $otraInstVal === true || $otraInstVal === 1 || $otraInstVal === '1');
-            $isOtraInstanciaNoSe = ($otraInstVal === 'no_se');
+            $esDenuncia = ($d['tipo_tramite'] ?? '') === 'denuncia';
+            $otraInstVal = $esDenuncia ? ($d['otra_instancia'] ?? 'no') : 'no';
+            $isOtraInstanciaSi = $esDenuncia && ($otraInstVal === 'si' || $otraInstVal === true || $otraInstVal === 1 || $otraInstVal === '1');
+            $isOtraInstanciaNoSe = $esDenuncia && ($otraInstVal === 'no_se');
 
             $diasConfirmacion = 5;
             $fechaLimiteConfirmacion = DacEstados::sumarDiasHabiles(now(), $diasConfirmacion)->toDateString();

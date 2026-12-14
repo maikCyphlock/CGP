@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ContenidoController;
 use App\Http\Controllers\Admin\InformeController;
 use App\Http\Controllers\Admin\InicioController;
 use App\Http\Controllers\Admin\MonitoreoController;
+use App\Http\Controllers\Admin\NormativaController;
 use App\Http\Controllers\Admin\OrganigramaController;
 use App\Support\OrganigramaData;
 use App\Http\Controllers\Oac\ExpedienteController;
@@ -41,6 +42,8 @@ Route::get('/', function () {
             ->map($html),
         'mision' => $html($cms->get('MISSION')?->first()),
         'vision' => $html($cms->get('VISION')?->first()),
+        'historia' => $html($cms->get('HISTORY')?->first()),
+        'normativas' => NormativaController::publicas(),
     ]);
 });
 
@@ -59,6 +62,13 @@ Route::get('/media/informes/{archivo}', function (string $archivo) {
 
     return Storage::response("informes/$archivo", null, ['Cache-Control' => 'public, max-age=86400']);
 })->where('archivo', '[A-Za-z0-9]{20,60}\.(pdf|jpg|jpeg|png|webp)')->name('media.informe');
+
+// Documentos PDF subidos para la Base Normativa.
+Route::get('/media/normativas/{archivo}', function (string $archivo) {
+    abort_unless(DB::table('web_normativa')->where('pdf_path', $archivo)->exists(), 404);
+
+    return Storage::response("normativas/$archivo", null, ['Cache-Control' => 'public, max-age=86400']);
+})->where('archivo', '[A-Za-z0-9]{20,60}\.pdf')->name('media.normativa');
 
 // Fotografías subidas para el Organigrama institucional.
 Route::get('/media/organigrama/{archivo}', function (string $archivo) {
@@ -174,6 +184,14 @@ Route::middleware(['auth', 'modulo:admin'])->prefix('admin')->name('admin.')->gr
     });
     Route::get('/informes', [InformeController::class, 'index'])->middleware('permiso:CMS,read')->name('informes.index');
     Route::post('/informes/{id}/eliminar', [InformeController::class, 'destroy'])->whereNumber('id')->middleware('permiso:CMS,delete')->name('informes.destroy');
+
+    // Base Normativa
+    Route::get('/base-normativa', [NormativaController::class, 'index'])->middleware('permiso:CMS,read')->name('normativas.index');
+    Route::middleware('permiso:CMS,write')->group(function () {
+        Route::post('/base-normativa', [NormativaController::class, 'store'])->name('normativas.store');
+        Route::post('/base-normativa/{id}', [NormativaController::class, 'update'])->whereNumber('id')->name('normativas.update');
+        Route::post('/base-normativa/{id}/eliminar', [NormativaController::class, 'destroy'])->whereNumber('id')->name('normativas.destroy');
+    });
 
     // Organigrama institucional
     Route::get('/organigrama', [OrganigramaController::class, 'index'])->middleware('permiso:CMS,read')->name('organigrama.index');

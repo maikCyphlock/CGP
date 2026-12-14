@@ -106,8 +106,8 @@ class DenunciaController extends Controller
             'proyecto.financiador' => 'exclude_unless:es_consulta,true|required|string|min:3|max:200',
             'proyecto.situr' => ['nullable', 'string', 'regex:'.self::RE_SITUR],
             'narracion' => 'required|string|min:50|max:3500',
-            'otra_instancia' => ['required', Rule::in(['si', 'no', 'no_se', true, false, 1, 0, '1', '0'])],
-            'cual_instancia' => 'required_if:otra_instancia,si,true,1|nullable|string|max:200',
+            'otra_instancia' => ['exclude_unless:tipo_tramite,denuncia', 'required', Rule::in(['si', 'no', 'no_se', true, false, 1, 0, '1', '0'])],
+            'cual_instancia' => 'exclude_unless:tipo_tramite,denuncia|required_if:otra_instancia,si,true,1|nullable|string|max:200',
             'acepta_declaracion' => 'accepted',
         ], [
             'required' => 'Falta el campo :attribute.',
@@ -294,16 +294,14 @@ class DenunciaController extends Controller
             }
         });
 
-        // Igual que en wizard.js: C.I. y carta son obligatorias salvo en la sugerencia.
+        // Igual que en wizard.js: solo la C.I. del denunciante es obligatoria salvo en la sugerencia.
         // Va en $v para que salga junto con los demás errores de datos.
         $v->after(function ($validator) use ($datos, $request) {
             if (($datos['tipo_tramite'] ?? '') === 'sugerencia') {
                 return;
             }
-            foreach (['ci_denunciante' => 'Falta la copia de la cédula de identidad.', 'carta_exposicion' => 'Falta la carta de exposición de motivos.'] as $doc => $msg) {
-                if (! $request->file("evidencias.$doc")) {
-                    $validator->errors()->add("evidencias.$doc", $msg);
-                }
+            if (! $request->file('evidencias.ci_denunciante')) {
+                $validator->errors()->add('evidencias.ci_denunciante', 'Falta la copia de la cédula de identidad.');
             }
 
             // Validar que las coordenadas seleccionadas en el mapa se encuentren en Venezuela
@@ -412,10 +410,47 @@ class DenunciaController extends Controller
     public function planilla(string $trackingCode)
     {
         $datos = CaseFile::datosParaPlanilla($trackingCode);
-        $pdf = Pdf::loadView('pdf.planilla', $datos)
-            ->setPaper('letter')
-            ->setOption('dpi', 120); // escala 96→120: el diseño (≈32cm) cabe en una hoja carta
+        $pdf = $this->generarPlanillaUnaPagina($datos);
 
         return $pdf->stream("planilla-{$datos['case']->case_number}.pdf");
+    }
+
+    /** Ajusta progresivamente el escalado (DPI) y la densidad hasta que la planilla entre completa en una sola hoja carta. */
+    private function generarPlanillaUnaPagina(array $datos)
+    {
+        $narrativa = (string) ($datos['case']->narrative ?? '');
+        $peso = mb_strlen($narrativa) + (substr_count($narrativa, "\n") * 75) + (max(0, count($datos['senalados']) - 3) * 140);
+
+        $dpi = match (true) {
+            $peso > 2600 => 136,
+            $peso > 1800 => 126,
+            $peso > 1100 => 116,
+            default => 104,
+        };
+
+        $margenMm = $peso > 2500 ? 8 : ($peso > 1600 ? 9 : 10);
+        $narrFontPx = $peso > 2500 ? 7.8 : ($peso > 1600 ? 8.6 : ($peso > 700 ? 9.4 : 10.0));
+
+        for ($intento = 0; $intento < 10; $intento++) {
+            $pdf = Pdf::loadView('pdf.planilla', $datos + [
+                'margenMm' => $margenMm,
+                'narrFontPx' => $narrFontPx,
+            ])
+                ->setPaper('letter')
+                ->setOption('dpi', $dpi);
+
+            $dompdf = $pdf->getDomPDF();
+            $dompdf->render();
+
+            if ($dompdf->get_canvas()->get_page_count() <= 1) {
+                return $pdf;
+            }
+
+            $dpi += 10;
+            $margenMm = max(6, $margenMm - 1);
+            $narrFontPx = max(6.4, $narrFontPx - 0.5);
+        }
+
+        return $pdf;
     }
 }

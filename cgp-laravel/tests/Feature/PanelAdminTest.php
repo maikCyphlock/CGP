@@ -110,16 +110,22 @@ class PanelAdminTest extends TestCase
         $enviar($datos, ['evidencias' => ['fotografias' => [$archivo('virus.pdf', "MZ\x90\0".str_repeat("\0", 200))]]])->assertUnprocessable();
 
         // Los tipos que no piden señalado (petición) y los archivos permitidos siguen entrando.
+        // La pregunta de otro organismo solo es obligatoria en denuncia.
+        $sinOtraDenuncia = $datos;
+        unset($sinOtraDenuncia['otra_instancia']);
+        $enviar($sinOtraDenuncia, $this->docs())->assertUnprocessable()->assertJsonValidationErrors('otra_instancia');
+
         $peticion = $datos;
         $peticion['tipo_tramite'] = 'peticion';
-        unset($peticion['senalados'], $peticion['ubicacion_senalado']);
-        $enviar($peticion)->assertUnprocessable()->assertJsonValidationErrors(['evidencias.ci_denunciante', 'evidencias.carta_exposicion']);
+        unset($peticion['senalados'], $peticion['ubicacion_senalado'], $peticion['otra_instancia']);
+        $enviar($peticion)->assertUnprocessable()->assertJsonValidationErrors(['evidencias.ci_denunciante']);
         $enviar($peticion, $this->docs())->assertCreated();
-        $enviar($datos, ['evidencias' => ['ci_denunciante' => [$archivo('cedula.pdf', "%PDF-1.4\n%prueba\n")]]])->assertUnprocessable()->assertJsonValidationErrors('evidencias.carta_exposicion');
-        $enviar($datos, $this->docs())->assertCreated();
+        // Solo la C.I. del denunciante es obligatoria; la carta de exposición es opcional.
+        $enviar($datos)->assertUnprocessable()->assertJsonValidationErrors('evidencias.ci_denunciante');
+        $enviar($datos, ['evidencias' => ['ci_denunciante' => [$archivo('cedula.pdf', "%PDF-1.4\n%prueba\n")]]])->assertCreated();
         $sugerencia = $datos;
         $sugerencia['tipo_tramite'] = 'sugerencia';
-        unset($sugerencia['senalados'], $sugerencia['ubicacion_senalado']);
+        unset($sugerencia['senalados'], $sugerencia['ubicacion_senalado'], $sugerencia['otra_instancia']);
         $enviar($sugerencia)->assertCreated();
     }
 
@@ -485,7 +491,79 @@ class PanelAdminTest extends TestCase
         $this->get('/')->assertSee('Texto recién editado')->assertDontSee('Misión nueva');
 
         $this->post('/admin/contenidos', ['content_type_id' => $tipo('ORG_CHART'), 'title' => 'x', 'body' => 'x'])->assertSessionHasErrors('content_type_id');
-        $this->get('/admin/contenidos/nuevo')->assertSee('Noticia institucional')->assertDontSee('>Organigrama</option>', false);
+        $this->get('/admin/contenidos/nuevo')->assertSee('Noticia institucional')->assertSee('Historia')->assertDontSee('>Organigrama</option>', false);
+    }
+
+    public function test_historia_editable_en_cms_y_reflejada_en_portal(): void
+    {
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+        $this->get('/admin/contenidos/nuevo')->assertOk()->assertSee('Historia');
+        $tipoHistoria = DB::table('cms_content_type')->where('code', 'HISTORY')->value('id');
+        $this->assertNotNull($tipoHistoria);
+
+        $this->get('/')->assertOk()->assertSee('42 años');
+
+        $this->post('/admin/contenidos', [
+            'content_type_id' => $tipoHistoria,
+            'title' => 'Historia Institucional',
+            'body' => 'Historia actualizada desde el panel **CMS**.',
+            'published' => 1,
+        ])->assertRedirect();
+
+        $this->get('/')->assertOk()
+            ->assertSee('Historia actualizada desde el panel')
+            ->assertSee('<strong>CMS</strong>', false)
+            ->assertDontSee('42 años');
+    }
+
+    public function test_base_normativa_precargada_y_gestionable(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake();
+        $this->actingAs($this->usuario([], ['CMS' => 'read']));
+
+        $this->get('/admin/base-normativa')
+            ->assertOk()
+            ->assertSee('Constitución de la República Bolivariana de Venezuela')
+            ->assertSee('Ordenanza Municipal de Control Fiscal del Municipio Páez');
+
+        $this->post('/admin/base-normativa', [
+            'title' => 'Intento sin permiso',
+            'gazette' => 'G.O. 1',
+            'source_type' => 'url',
+            'external_url' => 'https://example.com/ley.pdf',
+        ])->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+
+        $ruta = tempnam(sys_get_temp_dir(), 'norm');
+        file_put_contents($ruta, "%PDF-1.4\n%normativa\n");
+        $pdf = new \Illuminate\Http\UploadedFile($ruta, 'nueva_ley.pdf', 'application/pdf', null, true);
+
+        $this->post('/admin/base-normativa', [
+            'title' => 'Reglamento Interno de Control Fiscal',
+            'gazette' => 'G.M. N° 100',
+            'source_type' => 'pdf',
+            'pdf' => $pdf,
+        ])->assertSessionHas('ok');
+
+        $creada = DB::table('web_normativa')->where('title', 'Reglamento Interno de Control Fiscal')->first();
+        $this->assertNotNull($creada);
+        $this->assertNotNull($creada->pdf_path);
+
+        $this->get('/')->assertOk()->assertSee('Reglamento Interno de Control Fiscal')->assertSee('G.M. N° 100');
+        $this->get("/media/normativas/{$creada->pdf_path}")->assertOk();
+
+        $this->post("/admin/base-normativa/{$creada->id}", [
+            'title' => 'Reglamento Interno Actualizado',
+            'gazette' => 'G.M. N° 101',
+            'source_type' => 'keep',
+        ])->assertSessionHas('ok');
+
+        $this->get('/')->assertOk()->assertSee('Reglamento Interno Actualizado')->assertSee('G.M. N° 101');
+
+        $this->post("/admin/base-normativa/{$creada->id}/eliminar")->assertSessionHas('ok');
+        $this->assertNull(DB::table('web_normativa')->find($creada->id));
     }
 
     public function test_organigrama_se_edita_y_refleja_en_el_portal(): void
@@ -570,7 +648,7 @@ class PanelAdminTest extends TestCase
         $this->post('/admin/login', ['email' => $oac->email, 'password' => 'clave-segura', 'rol' => 'oac'])->assertRedirect('/oac');
         $this->post('/oac/logout');
         $web = $this->usuario([], ['CMS' => 'read']);
-        $this->post('/oac/login', ['email' => $web->email, 'password' => 'clave-segura', 'rol' => 'web'])->assertRedirect('/admin/contenidos');
+        $this->post('/oac/login', ['email' => $web->email, 'password' => 'clave-segura', 'rol' => 'web'])->assertRedirect('/admin');
         $this->post('/admin/logout');
 
         // Quien no tiene ningún módulo no queda dentro.
@@ -584,6 +662,54 @@ class PanelAdminTest extends TestCase
         $this->assertSame(1, DB::table('session_log')->whereNotNull('closed_at')->count());
         $this->post('/admin/login', ['email' => $adm->email, 'password' => 'mala']);
         $this->assertSame(1, DB::table('unauthorized_access_log')->where('user_id', $adm->id)->where('endpoint', 'like', 'LOGIN FALLIDO%')->count());
+    }
+
+    public function test_login_web_redirige_a_inicio_y_formulario_denuncias_renderiza(): void
+    {
+        $web = $this->usuario([], ['CMS' => 'read']);
+        $this->post('/admin/login', ['email' => $web->email, 'password' => 'clave-segura', 'rol' => 'web'])
+            ->assertRedirect('/admin');
+
+        $this->get('/denuncias')
+            ->assertOk()
+            ->assertSee('btn-info-codigo-expediente')
+            ->assertSee('modalAvisoCodigoExpediente')
+            ->assertSee('modalCartaExposicionDenuncia')
+            ->assertSee('bloque-otra-instancia')
+            ->assertSee('badge bg-primary')
+            ->assertSee('background:#dc2626', false);
+    }
+
+    public function test_planilla_pdf_siempre_en_una_sola_pagina(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake();
+        $larga = str_repeat("Descripción extensa de hechos presuntamente irregulares ocurridos en la entidad.\n", 40);
+        $larga = mb_substr($larga, 0, 3450);
+
+        $r = $this->post('/denuncias', $this->docs() + ['datos' => json_encode([
+            'tipo_tramite' => 'denuncia',
+            'ciudadano' => [
+                'tipo_doc' => 'V', 'nro_doc' => '19876543', 'primer_nombre' => 'Carlos', 'primer_apellido' => 'Méndez',
+                'sexo' => 'M', 'correo' => 'carlos@gmail.com', 'telf_cel' => '04141234567',
+                'direccion' => 'Avenida Libertador, Acarigua, Estado Portuguesa',
+            ],
+            'senalados' => [
+                ['tipo' => 'persona_natural', 'campos' => ['pn-nombres' => 'Pedro Uno', 'pn-tipo-doc' => 'V', 'pn-nro-doc' => '11223344']],
+                ['tipo' => 'comuna', 'campos' => ['cm-nombre' => 'Comuna Central', 'cm-situr' => 'C-URB-2014-11-0001']],
+                ['tipo' => 'persona_juridica', 'campos' => ['pj-razon' => 'Empresa Tres', 'pj-rif' => 'J-12345678-9']],
+            ],
+            'ubicacion_senalado' => 'Sector Centro, Acarigua, Municipio Páez',
+            'narracion' => $larga,
+            'otra_instancia' => 'no',
+            'acepta_declaracion' => true,
+        ])], ['Accept' => 'application/json'])->assertCreated();
+
+        $tracking = $r->json('tracking_code');
+        $resp = $this->get(route('denuncias.planilla', $tracking))->assertOk();
+        $pdfBytes = $resp->getContent();
+        $this->assertStringStartsWith('%PDF-', $pdfBytes);
+        // En los PDF de DomPDF cada hoja emite "/Type /Page" (sin contar "/Pages"); debe haber exactamente 1.
+        $this->assertSame(1, preg_match_all('/\/Type\s*\/Page\b/', $pdfBytes));
     }
 
     public function test_monitoreo(): void

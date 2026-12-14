@@ -181,6 +181,7 @@ a.kpi-card:hover { box-shadow: 0 10px 25px -5px rgba(30,58,138,.15); color: inhe
 .form-label { font-weight: 600; color: #334155; font-size: .85rem; }
 .form-control, .form-select { border-radius: var(--radius-sm); border: 1px solid #cbd5e1; font-size: .9rem; }
 .form-control:focus, .form-select:focus { border-color: var(--primary-color); box-shadow: 0 0 0 .2rem rgba(13,27,62,.12); }
+.form-check-input { border: 1.5px solid #94a3b8; cursor: pointer; }
 .form-check-input:checked { background-color: var(--primary-color); border-color: var(--primary-color); }
 .input-group-text { background: #f8f9fa; border-color: #cbd5e1; color: #6c757d; }
 

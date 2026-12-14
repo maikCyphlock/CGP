@@ -16,6 +16,7 @@
     $t = mb_strtolower((string) $tipo);
     return match (true) {
       $code === 'IMPORTANT_NOTICE' || str_contains($t, 'aviso') => 'fa-triangle-exclamation text-danger',
+      $code === 'HISTORY' || str_contains($t, 'hist') => 'fa-landmark text-primary',
       str_contains($t, 'misi') => 'fa-bullseye text-primary',
       str_contains($t, 'visi') => 'fa-eye text-primary',
       default => 'fa-newspaper text-primary',
@@ -26,7 +27,7 @@
 <div class="module-band anim-enter">
   <div class="module-band-main">
     <div class="module-eyebrow"> Gestión Editorial · Portal Web</div>
-    <p class="module-band-desc">Noticias, avisos importantes, misión y visión publicados en el sitio institucional. Cada edición conserva su respaldo histórico.</p>
+    <p class="module-band-desc">Noticias, avisos importantes, misión, visión e historia publicados en el sitio institucional. Cada edición conserva su respaldo histórico.</p>
   </div>
   <div class="module-band-side">
     <div class="module-metrics">

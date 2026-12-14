@@ -52,17 +52,19 @@ class CmsContent extends Model
 
     public static function tiposPublicables(): Collection
     {
-        if (! DB::table('cms_content_type')->where('code', 'IMPORTANT_NOTICE')->exists()) {
-            DB::table('cms_content_type')->insertOrIgnore([
-                'code' => 'IMPORTANT_NOTICE',
-                'name' => 'Aviso importante',
-            ]);
+        foreach ([
+            ['code' => 'IMPORTANT_NOTICE', 'name' => 'Aviso importante'],
+            ['code' => 'HISTORY', 'name' => 'Historia'],
+        ] as $tipo) {
+            if (! DB::table('cms_content_type')->where('code', $tipo['code'])->exists()) {
+                DB::table('cms_content_type')->insertOrIgnore($tipo);
+            }
         }
 
         // Solo los tipos que la portada muestra; organigrama, cartelera y guía no salen del CMS.
         return DB::table('cms_content_type')
-            ->whereIn('code', ['NEWS', 'IMPORTANT_NOTICE', 'MISSION', 'VISION'])
-            ->orderByRaw("CASE code WHEN 'NEWS' THEN 1 WHEN 'IMPORTANT_NOTICE' THEN 2 WHEN 'MISSION' THEN 3 WHEN 'VISION' THEN 4 ELSE 5 END")
+            ->whereIn('code', ['NEWS', 'IMPORTANT_NOTICE', 'MISSION', 'VISION', 'HISTORY'])
+            ->orderByRaw("CASE code WHEN 'NEWS' THEN 1 WHEN 'IMPORTANT_NOTICE' THEN 2 WHEN 'MISSION' THEN 3 WHEN 'VISION' THEN 4 WHEN 'HISTORY' THEN 5 ELSE 6 END")
             ->get();
     }
 
@@ -125,7 +127,7 @@ class CmsContent extends Model
     {
         return DB::table('cms_content_type')
             ->where('id', $tipoId)
-            ->whereIn('code', ['MISSION', 'VISION'])
+            ->whereIn('code', ['MISSION', 'VISION', 'HISTORY'])
             ->exists();
     }
 

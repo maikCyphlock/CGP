@@ -39,6 +39,7 @@
       @if ($u->puede('CMS'))
         <li><a href="{{ route('admin.contenidos.index') }}" class="{{ request()->routeIs('admin.contenidos.*') ? 'active' : '' }}"><i class="fa-solid fa-newspaper"></i> Noticias y contenido</a></li>
         <li><a href="{{ route('admin.informes.index') }}" class="{{ request()->routeIs('admin.informes.*') ? 'active' : '' }}"><i class="fa-solid fa-file-pdf"></i> Informes</a></li>
+        <li><a href="{{ route('admin.normativas.index') }}" class="{{ request()->routeIs('admin.normativas.*') ? 'active' : '' }}"><i class="fa-solid fa-scale-balanced"></i> Base Normativa</a></li>
         <li><a href="{{ route('admin.organigrama.index') }}" class="{{ request()->routeIs('admin.organigrama.*') ? 'active' : '' }}"><i class="fa-solid fa-sitemap"></i> Organigrama</a></li>
       @endif
 

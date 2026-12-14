@@ -380,7 +380,7 @@
       <h2 class="section-title-center">Historia</h2>
       <div class="title-underline"></div>
       <div class="historia-texto">
-        <p>La Contraloría del Municipio Páez consolidó su estructura formal hace aproximadamente <strong>42 años</strong>, siguiendo el impulso de la reforma del régimen municipal de los<strong> años 80 </strong>, con el fin de garantizar la transparencia en una Acarigua en pleno crecimiento comercial y agrícola. Durante este periodo, la institución dejó de ser una simple dependencia administrativa para convertirse en un órgano con autonomía funcional y organizativa, cuyo hito histórico principal fue la transición de la vigilancia básica a la implementación de sistemas modernos de fiscalización externa, alineados hoy con las directrices de la Contraloría General de la República para supervisar el patrimonio público local y fomentar la participación ciudadana.</p>
+        @if ($historia){!! $historia->html !!}@else<p>La Contraloría del Municipio Páez consolidó su estructura formal hace aproximadamente <strong>42 años</strong>, siguiendo el impulso de la reforma del régimen municipal de los<strong> años 80 </strong>, con el fin de garantizar la transparencia en una Acarigua en pleno crecimiento comercial y agrícola. Durante este periodo, la institución dejó de ser una simple dependencia administrativa para convertirse en un órgano con autonomía funcional y organizativa, cuyo hito histórico principal fue la transición de la vigilancia básica a la implementación de sistemas modernos de fiscalización externa, alineados hoy con las directrices de la Contraloría General de la República para supervisar el patrimonio público local y fomentar la participación ciudadana.</p>@endif
       </div>
     </div>
   </section>
@@ -590,25 +590,9 @@
       <p class="text-center text-muted mt-2">Marco legal, reglamentos e instrumentos jurídicos del control fiscal.</p>
 
       @php
-        $pdf = fn ($f) => asset('assets/pdf/'.$f);
-        $leyes = [
-          ['Constitución de la República Bolivariana de Venezuela', 'Ext. 5.908 (18/2/2009)', 'https://www.asambleanacional.gob.ve/storage/documentos/botones/constitucion-nacional-20191205135853.PDF'],
-          ['Ley Orgánica de la Contraloría General de la República y del Sistema Nacional de Control Fiscal', 'Ext. 6.013 (23/12/2010)', 'https://www.oas.org/juridico/spanish/cr_res9.htm'],
-          ['Ley Contra la Corrupción', 'Ext. 6.699 (2/5/2022)', 'https://www.saren.gob.ve/wp-content/uploads/2025/01/15.-Ley-Contra-la-Corrupcion.pdf'],
-          ['Ley Orgánica del Poder Ciudadano', 'G.O. 37.310 (25/10/2011)', $pdf('ley-organica-del-poder-ciudadano.pdf')],
-          ['Ley Orgánica de Procedimientos Administrativos', 'Ext. 2.818 (1/7/1981)', $pdf('ley_org_procedimientos_administrativos.pdf')],
-          ['Decreto Ley Orgánica de la Administración Pública', 'Ext. 6.147 (17/11/2010)', $pdf('Ley-Organica-de-Administracion-Publica.pdf')],
-          ['Ley Orgánica de los consejos Comunales', 'Ext. 6.759 (15/7/2022)', 'https://mppp.gob.ve/wp-content/uploads/2023/07/Ley-organica-de-los-Consejos-Comunales.pdf'],
-          ['Ley Orgánica del Poder Popular', 'Ext. 6.812 (6/6/2024)', $pdf('ley_organica_del_poder_popular.pdf')],
-          ['Ley Orgánica de las Comunas', 'Ext. 6.872 (30/12/2024)', $pdf('ley_organica_de_las_comunas.pdf')],
-          ['Ley Orgánica de Planificación Pública y Popular', 'Ext. 6.148 (18/11/2014)', $pdf('Ley-Orgánica-de-Planificación-Pública-y-Popular.pdf')],
-          ['Ley Orgánica de la Contraloría Social', 'Ext. 6.748 (9/6/2023)', $pdf('ley_organica_de_contraloria_social.pdf')],
-          ['Normas para Fomentar la Participación Ciudadana', 'G.O. 38.750 (20/8/2007)', $pdf('GO_38750_NORMAS_PARA_FOMENTAR_LA_PARTICIPACION_CIUDADANA.pdf')],
-          ['Ley Orgánica del Poder Público Municipal (LOPPM)', 'Poder Público Municipal', 'https://www.cmldc.gob.ve/wp-content/uploads/2024/04/Ley-Organica-del-Poder-Publico-Municipal.pdf'],
-          ['Ley de Infogobierno', 'G.O. N° 40.274', $pdf('LEY-INFOGOBIERNO.pdf')],
-          ['Ley para el Respeto de los Derechos Humanos en el Ejercicio de la Función Pública', 'G.O. N° 6.658', $pdf('ley-para-el-respeto-de-los-derechos-humanos-en-el-ejercicio-de-la-funcion-publica.pdf')],
-          ['Ordenanza Municipal de Control Fiscal del Municipio Páez, Estado Portuguesa', 'Municipio Páez', $pdf('ordenanza_municipal_de_control_fiscal_del_municipio_páez_estado_portuguesa.pdf')],
-        ];
+        $leyes = isset($normativas)
+          ? $normativas->map(fn ($n) => [$n['titulo'], $n['gaceta'], $n['url'], $n['es_pdf']])->all()
+          : [];
       @endphp
 
       <div class="mx-auto mt-4 mb-5 position-relative" style="max-width: 550px;">
@@ -619,7 +603,7 @@
       </div>
 
       <div class="row g-4" id="legalGrid">
-        @foreach ($leyes as [$titulo, $gaceta, $url])
+        @foreach ($leyes as [$titulo, $gaceta, $url, $esPdf])
           <div class="col-lg-4 col-md-6 legal-item">
             <div class="card h-100 border-0 shadow-sm rounded-4 p-3 bg-white">
               <div class="card-body d-flex flex-column justify-content-between">
@@ -627,7 +611,7 @@
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 border-top border-light">
                   <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fw-semibold" style="font-size: 0.75rem;">{{ $gaceta }}</span>
                   <a href="{{ $url }}" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold text-nowrap flex-shrink-0">
-                    {{ str_ends_with(strtolower($url), '.pdf') ? 'Ver PDF' : 'Ver página' }}
+                    {{ $esPdf ? 'Ver PDF' : 'Ver página' }}
                   </a>
                 </div>
               </div>

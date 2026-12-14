@@ -9,9 +9,10 @@
   $saludo = $hora < 12 ? 'Buenos días' : ($hora < 18 ? 'Buenas tardes' : 'Buenas noches');
   $alerta = $r && ($r['bloqueadas'] || $r['denegados']);
   $accesos = array_values(array_filter([
-    $u->puede('CMS', 'write') ? ['Nuevo contenido', 'Redacte una noticia o actualice misión y visión.', route('admin.contenidos.create'), 'fa-pen-nib text-primary', false] : null,
+    $u->puede('CMS', 'write') ? ['Nuevo contenido', 'Redacte una noticia o actualice misión, visión e historia.', route('admin.contenidos.create'), 'fa-pen-nib text-primary', false] : null,
     $u->puede('CMS') ? ['Noticias y contenido', 'Revise lo publicado, borradores o elimine entradas.', route('admin.contenidos.index'), 'fa-newspaper text-danger', false] : null,
     $u->puede('CMS') ? ['Informes', 'Publique reportes de Contraloría Escolar y Gestión Comunitaria.', route('admin.informes.index'), 'fa-file-pdf text-primary', false] : null,
+    $u->puede('CMS') ? ['Base Normativa', 'Suba y administre leyes, reglamentos y ordenanzas del portal.', route('admin.normativas.index'), 'fa-scale-balanced text-primary', false] : null,
     $u->puede('CMS') ? ['Organigrama', 'Edite cargos, nombres, fotografías y descripciones del portal.', route('admin.organigrama.index'), 'fa-sitemap text-primary', false] : null,
     $u->puede('STATS') ? ['Monitoreo', 'Sesiones, accesos denegados y bloqueos.', route('admin.monitoreo'), 'fa-chart-line text-success', false] : null,
     $u->puede('USERS') ? ['Usuarios y accesos', 'Personal interno y permisos por módulo.', route('admin.usuarios.index'), 'fa-user-shield text-secondary', false] : null,
@@ -46,6 +47,7 @@
     @endif
     @if ($u->puede('CMS'))
       <a href="{{ route('admin.informes.index') }}" class="btn btn-outline-light btn-sm fw-bold px-3 py-2"><i class="fa-solid fa-file-pdf me-1"></i> Informes</a>
+      <a href="{{ route('admin.normativas.index') }}" class="btn btn-outline-light btn-sm fw-bold px-3 py-2"><i class="fa-solid fa-scale-balanced me-1"></i> Base Normativa</a>
     @endif
     @if (! $u->puede('CMS') && $u->puede('USERS'))
       <a href="{{ route('admin.usuarios.index') }}" class="btn btn-light btn-sm fw-bold px-3 py-2 text-dark"><i class="fa-solid fa-user-shield me-1"></i> Usuarios y accesos</a>

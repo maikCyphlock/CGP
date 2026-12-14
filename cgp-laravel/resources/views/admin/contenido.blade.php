@@ -37,6 +37,9 @@
   .pv-mv h3 { font-size: 1.3rem; font-weight: 700; margin-bottom: 12px; }
   .pv-mv .texto { font-size: .85rem; line-height: 1.75; opacity: .92; }
   .pv-mv .texto a { color: #fff; }
+  .pv-historia { background: #fff; border: 1px solid #dde3ee; border-left: 4px solid #1565c0; border-radius: 6px; padding: 22px 24px; }
+  .pv-historia h3 { font-size: 1.2rem; font-weight: 700; color: #0f2340; margin-bottom: 12px; }
+  .pv-historia .texto { font-size: .88rem; color: #444; line-height: 1.85; text-align: justify; }
 </style>
 @endpush
 
@@ -48,6 +51,7 @@
     'IMPORTANT_NOTICE' => 'Sale en «Noticias» con franja y etiqueta «AVISO IMPORTANTE» en rojo.',
     'MISSION' => 'Reemplaza el texto de la Misión en la portada.',
     'VISION' => 'Reemplaza el texto de la Visión en la portada.',
+    'HISTORY' => 'Reemplaza el texto de la Historia en la portada.',
   ];
 @endphp
 
@@ -95,6 +99,13 @@
 
           <input name="title" id="ed-titulo" class="form-control ed-title mb-4" maxlength="200" placeholder="Título del contenido…" value="{{ old('title', $item->title ?? '') }}" required>
 
+          @if (! $item && $puedeEscribir)
+            <div class="mb-3 d-flex align-items-center justify-content-between gap-2 flex-wrap" id="ed-plantilla-wrap" hidden>
+              <span class="small text-muted"><i class="fa-solid fa-wand-magic-sparkles me-1 text-primary"></i>Puedes cargar el texto vigente de la portada para modificarlo directamente.</span>
+              <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" id="ed-cargar-base"><i class="fa-regular fa-paste me-1"></i> Cargar texto actual del portal</button>
+            </div>
+          @endif
+
           <div id="ed-editor"></div>
           <textarea name="body" id="ed-cuerpo" hidden>{{ old('body', $item->body ?? '') }}</textarea>
           <div class="d-flex justify-content-between small mt-2"><span class="text-danger fw-semibold" id="ed-cuerpo-error" hidden><i class="fa-solid fa-circle-exclamation me-1"></i>Escribe el contenido.</span><span class="text-muted ms-auto" id="ed-cuenta"></span></div>
@@ -129,6 +140,7 @@
 
       <div class="pv-viewport mb-4" id="pv-viewport">
         <div class="pv-mv" id="pv-mv" hidden><h3 id="pv-mv-titulo"></h3><div class="texto" id="pv-mv-texto"></div></div>
+        <div class="pv-historia" id="pv-historia" hidden><h3>Historia</h3><div class="texto" id="pv-historia-texto"></div></div>
         <div class="alert alert-secondary small mb-0" id="pv-ninguna" hidden>Este tipo de contenido todavía no tiene un lugar en el portal; se guarda pero no se muestra.</div>
         <div class="pv-card" id="pv-noticia">
           <div class="top" id="pv-noticia-top"></div>
@@ -186,22 +198,40 @@
   let sucio = false, editor = null;
 
   // Sección del portal donde sale cada tipo (para el enlace «Ver en el portal»).
-  const ancla = { NEWS: '#noticias', IMPORTANT_NOTICE: '#noticias', MISSION: '#mision', VISION: '#mision' };
+  const ancla = { NEWS: '#noticias', IMPORTANT_NOTICE: '#noticias', MISSION: '#mision', VISION: '#mision', HISTORY: '#Historia' };
   const fechaHoy = @json(now()->timezone(config('app.timezone'))->locale('es')->translatedFormat('j \d\e F, Y'));
+  const textosBase = {
+    HISTORY: {
+      title: 'Historia de la Contraloría del Municipio Páez',
+      body: 'La Contraloría del Municipio Páez consolidó su estructura formal hace aproximadamente **42 años**, siguiendo el impulso de la reforma del régimen municipal de los **años 80**, con el fin de garantizar la transparencia en una Acarigua en pleno crecimiento comercial y agrícola. Durante este periodo, la institución dejó de ser una simple dependencia administrativa para convertirse en un órgano con autonomía funcional y organizativa, cuyo hito histórico principal fue la transición de la vigilancia básica a la implementación de sistemas modernos de fiscalización externa, alineados hoy con las directrices de la Contraloría General de la República para supervisar el patrimonio público local y fomentar la participación ciudadana.'
+    },
+    MISSION: {
+      title: 'Misión Institucional',
+      body: '"Nuestro compromiso es apalancar el desarrollo continuado y sostenible del municipio Páez del estado Portuguesa potenciando una función de gobierno óptima, transparente y de calidad en el uso de los recursos financieros y bienes del municipio, fomentando sinergias positivas creadoras de valor que propendan a la total observancia del marco jurídico positivo Venezolano."'
+    },
+    VISION: {
+      title: 'Visión Institucional',
+      body: '"A cinco años ejerceremos la rectoría total de la función contralora en el municipio Páez del estado Portuguesa, siendo referentes a nivel estadal y nacional. Visualizamos en cinco años una estructura funcional y normativa eficaz, eficiente, efectiva, pertinente y oportuna, que interactúa exitosamente a lo interno de la Alcaldía y Cámara del municipio Páez del estado Portuguesa y a lo externo con los diferentes estamentos del poder comunal en la búsqueda de la prestación de un servicio contralor sostenible y de calidad."'
+    }
+  };
 
   function render() {
     const md = cuerpo.value, code = tipo.selectedOptions[0]?.dataset.code;
     const html = DOMPurify.sanitize(md.trim() ? marked.parse(md, { breaks: true }) : '<p style="opacity:.6">El texto aparecerá aquí.</p>');
     const mv = code === 'MISSION' || code === 'VISION';
+    const esHistoria = code === 'HISTORY';
     const esNoticia = code === 'NEWS' || code === 'IMPORTANT_NOTICE';
     const esAviso = code === 'IMPORTANT_NOTICE';
     // Misión y Visión salen en la tarjeta azul de la portada (con su encabezado fijo, no el título).
-    $('pv-mv').hidden = !mv; $('pv-noticia').hidden = !esNoticia; $('pv-ninguna').hidden = mv || esNoticia;
+    $('pv-mv').hidden = !mv; $('pv-historia').hidden = !esHistoria; $('pv-noticia').hidden = !esNoticia; $('pv-ninguna').hidden = mv || esHistoria || esNoticia;
+    const plantWrap = $('ed-plantilla-wrap');
+    if (plantWrap) plantWrap.hidden = !textosBase[code];
     $('pv-noticia-top').style.background = esAviso ? '#e63946' : '#1a4b8c';
     $('pv-noticia-fecha').style.color = esAviso ? '#e63946' : '#1565c0';
     $('pv-noticia-fecha').textContent = esAviso ? 'Aviso Importante' : fechaHoy;
     $('pv-mv-titulo').textContent = code === 'VISION' ? 'Visión' : 'Misión';
     $('pv-mv-texto').innerHTML = html;
+    $('pv-historia-texto').innerHTML = html;
     $('pv-titulo').textContent = titulo.value || 'Título de la noticia';
     $('pv-texto').innerHTML = html;
     if ($('pv-ver')) $('pv-ver').href = @json(url('/')) + (ancla[code] || '');
@@ -235,6 +265,18 @@
       toolbarItems: [['heading', 'bold', 'italic', 'strike'], ['ul', 'ol', 'quote', 'hr'], ['link']],
       events: { change: () => { cuerpo.value = editor.getMarkdown(); marcar(); $('ed-cuerpo-error').hidden = true; } },
     });
+    const cargarBaseBtn = $('ed-cargar-base');
+    if (cargarBaseBtn) {
+      cargarBaseBtn.addEventListener('click', () => {
+        const code = tipo.selectedOptions[0]?.dataset.code;
+        const base = textosBase[code];
+        if (!base) return;
+        if (!titulo.value.trim()) titulo.value = base.title;
+        editor.setMarkdown(base.body);
+        cuerpo.value = editor.getMarkdown();
+        marcar();
+      });
+    }
   } else {
     toastui.Editor.factory({ el: $('ed-editor'), viewer: true, initialValue: cuerpo.value });
   }
