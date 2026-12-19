@@ -8,15 +8,34 @@
     $fecha = $case->created_at->timezone('America/Caracas');
     $otroTipo = collect($senalados)->pluck('otro')->filter()->first();
 
-    $narracionTexto = (string) ($case->narrative ?? '');
-    $narracionPeso = mb_strlen($narracionTexto) + (substr_count($narracionTexto, "\n") * 75);
-    $esLarga = $narracionPeso > 700;
-    $esMuyLarga = $narracionPeso > 1600;
-    $esExtrema = $narracionPeso > 2500;
+    $narracionTexto = trim((string) ($case->narrative ?? ''));
+    $narracionTotalChars = mb_strlen($narracionTexto);
+    $maxCharsPdf = 850;
+    $maxLineasPdf = 9;
+    $narracionRecortada = false;
 
-    $margenMm = $margenMm ?? ($esExtrema ? 8 : ($esMuyLarga ? 9 : 10));
-    $narrFontPx = $narrFontPx ?? ($esExtrema ? 7.8 : ($esMuyLarga ? 8.6 : ($esLarga ? 9.4 : 10.0)));
-    $narrLineHeight = $esExtrema ? 1.08 : ($esMuyLarga ? 1.12 : 1.2);
+    $lineasNarr = preg_split('/\r\n|\r|\n/', $narracionTexto) ?: [$narracionTexto];
+    if (count($lineasNarr) > $maxLineasPdf) {
+        $narracionPdf = implode("\n", array_slice($lineasNarr, 0, $maxLineasPdf));
+        $narracionRecortada = true;
+    } else {
+        $narracionPdf = $narracionTexto;
+    }
+    if (mb_strlen($narracionPdf) > $maxCharsPdf) {
+        $corte = mb_substr($narracionPdf, 0, $maxCharsPdf);
+        $ultimoEspacio = mb_strrpos($corte, ' ');
+        $narracionPdf = ($ultimoEspacio !== false && $ultimoEspacio > 400 ? mb_substr($corte, 0, $ultimoEspacio) : $corte);
+        $narracionRecortada = true;
+    }
+
+    $narracionPeso = mb_strlen($narracionPdf) + (substr_count($narracionPdf, "\n") * 75);
+    $esLarga = $narracionPeso > 650;
+    $esMuyLarga = false;
+    $esExtrema = false;
+
+    $margenMm = $margenMm ?? 9;
+    $narrFontPx = $narrFontPx ?? ($esLarga ? 9.0 : 9.8);
+    $narrLineHeight = 1.18;
     $filasSenalados = max(3, count($senalados));
 
     $cols = [
@@ -264,7 +283,16 @@
         <td colspan="36"><span class="label" style="margin:0;">32. Narración circunstanciada de los hechos:</span></td>
     </tr>
     <tr>
-        <td colspan="36"><div class="narr-box">{!! nl2br(e($case->narrative)) !!}</div></td>
+        <td colspan="36">
+            <div class="narr-box">
+                {!! nl2br(e($narracionPdf)) !!}@if ($narracionRecortada)...@endif
+                @if ($narracionRecortada)
+                    <div style="margin-top:4px; padding:3px 5px; border-top:1px dashed #666; font-size:7.6px; font-style:italic; color:#222; text-align:left;">
+                        Nota: Extracto mostrado para mantener la planilla en una sola página ({{ number_format($narracionTotalChars, 0, ',', '.') }} caracteres registrados en total). El relato íntegro reposa en el sistema y en la Carta de Exposición de Motivos debidamente firmada y con huella dactilar.
+                    </div>
+                @endif
+            </div>
+        </td>
     </tr>
 
     <tr>

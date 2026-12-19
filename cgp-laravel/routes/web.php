@@ -50,6 +50,8 @@ Route::get('/', function () {
 Route::get('/denuncias', [DenunciaController::class, 'create'])->name('denuncias.create');
 Route::post('/denuncias', [DenunciaController::class, 'store'])->middleware('throttle:10,1')->name('denuncias.store');
 Route::get('/denuncias/estado', [DenunciaController::class, 'estado'])->middleware('throttle:30,1')->name('denuncias.estado');
+Route::match(['get', 'post'], '/denuncias/plantilla-exposicion/docx', [DenunciaController::class, 'descargarPlantillaDocx'])->middleware('throttle:30,1')->name('denuncias.plantilla.docx');
+Route::match(['get', 'post'], '/denuncias/plantilla-exposicion/odt', [DenunciaController::class, 'descargarPlantillaOdt'])->middleware('throttle:30,1')->name('denuncias.plantilla.odt');
 Route::post('/denuncias/{trackingCode}/confirmar-datos', [DenunciaController::class, 'confirmarDatos'])->middleware('throttle:10,1')->name('denuncias.confirmar-datos');
 Route::get('/denuncias/{trackingCode}/planilla', [DenunciaController::class, 'planilla'])->middleware('throttle:10,1')->name('denuncias.planilla');
 
@@ -101,9 +103,11 @@ Route::middleware(['auth', 'modulo:oac'])->prefix('oac')->name('oac.')->group(fu
         Route::get('/expedientes/{expediente}', [ExpedienteController::class, 'show'])->whereUuid('expediente')->name('expedientes.show');
         Route::get('/expedientes/{expediente}/archivos/{archivo}', [ExpedienteController::class, 'archivo'])->whereUuid(['expediente', 'archivo'])->name('expedientes.archivo');
         Route::get('/expedientes/{expediente}/informe-valoracion', [ExpedienteController::class, 'informeValoracion'])->whereUuid('expediente')->name('expedientes.informeValoracion');
+        Route::get('/expedientes/{expediente}/planillas/{version}/pdf', [ExpedienteController::class, 'planillaVersion'])->whereUuid('expediente')->whereNumber('version')->name('expedientes.planillaVersion');
     });
     Route::post('/expedientes/{expediente}/actuar', [ExpedienteController::class, 'actuar'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.actuar');
     Route::post('/expedientes/{expediente}/confirmar-datos', [ExpedienteController::class, 'confirmarDatos'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.confirmarDatos');
+    Route::post('/expedientes/{expediente}/completar-planilla', [ExpedienteController::class, 'completarPlanilla'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.completarPlanilla');
     Route::post('/expedientes/{expediente}/clasificar', [ExpedienteController::class, 'clasificar'])->whereUuid('expediente')->middleware('permiso:CLASSIFY,write')->name('expedientes.clasificar');
     Route::post('/expedientes/{expediente}/asignar', [ExpedienteController::class, 'asignar'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.asignar');
     Route::post('/expedientes/{expediente}/recaudos-fisicos', [ExpedienteController::class, 'recaudosFisicos'])->whereUuid('expediente')->middleware('permiso:CASES,write')->name('expedientes.recaudosFisicos');

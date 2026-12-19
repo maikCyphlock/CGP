@@ -21,6 +21,7 @@
   $seccionesPermitidas = array_filter([
     'seccion-historial',
     'seccion-expediente',
+    'seccion-planilla',
     'seccion-valoracion-asignacion',
     $puedeEscribir ? 'seccion-remision-notificacion' : null,
   ]);
@@ -335,22 +336,22 @@
     </div>
   </div>
 @elseif ($confirmacionVigente)
-  <div class="aviso-institucional aviso-azul mb-3">
+  <div class="aviso-institucional mb-3" style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #d97706;">
     <button type="button" class="aviso-header-btn" data-bs-toggle="collapse" data-bs-target="#collapseAvisoAnticipacion" aria-expanded="true" aria-controls="collapseAvisoAnticipacion">
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <strong>Contador informativo (5 días hábiles):</strong>
-        <span class="badge-institucional-azul">{{ $diasRestantesConfirmacion }} día(s) hábil(es) restante(s)</span>
+        <strong class="text-warning-emphasis"><i class="fa-solid fa-lock me-1"></i> Trámite bloqueado — En tramitación (5 días hábiles improrrogables)</strong>
+        <span class="badge bg-warning text-dark">{{ $diasRestantesConfirmacion }} día(s) hábil(es) restante(s)</span>
       </div>
       <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
         <span class="small text-muted d-none d-sm-inline" style="font-size: 0.76rem;">Desplegar / Cerrar</span>
-        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(13,27,62,0.06);">
+        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width: 22px; height: 22px; background: rgba(217,119,6,0.12);">
           <i class="fa-solid fa-chevron-up aviso-chevron"></i>
         </span>
       </div>
     </button>
     <div class="collapse show" id="collapseAvisoAnticipacion">
       <div class="aviso-contenido">
-        <div>Contador informativo desde el registro en línea: quedan <strong>{{ $diasRestantesConfirmacion }} día(s) hábil(es)</strong> (vence el {{ $fechaCorta($e->data_confirmation_deadline) }}). Este contador solo informa y no bloquea ninguna actuación.</div>
+        <div>El trámite se encuentra <strong>bloqueado para avanzar de estatus</strong> durante el lapso de <strong>5 días hábiles improrrogables</strong> desde que pasó a "En tramitación" (vence el <strong>{{ $fechaCorta($e->data_confirmation_deadline) }}</strong>; quedan <strong>{{ $diasRestantesConfirmacion }} día(s) hábil(es)</strong>). Puede registrar observaciones internas o desbloquearlo al confirmar la comparecencia presencial y entrega de evidencias del ciudadano en sede.</div>
         @if ($puedeEscribir)
           <div class="mt-2 pt-2 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
             <span class="small text-muted">¿El ciudadano se presentó en sede a confirmar sus datos y consignar evidencias?</span>
@@ -454,6 +455,12 @@
   <span class="text-muted small fw-semibold align-self-center me-1 d-none d-sm-inline">Sección:</span>
   <button type="button" data-target="seccion-historial" class="btn-accion {{ $seccionActiva === 'seccion-historial' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-historial' ? 'true' : 'false' }}">Historial y Actuaciones</button>
   <button type="button" data-target="seccion-expediente" class="btn-accion {{ $seccionActiva === 'seccion-expediente' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-expediente' ? 'true' : 'false' }}">Expediente</button>
+  <button type="button" data-target="seccion-planilla" class="btn-accion {{ $seccionActiva === 'seccion-planilla' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-planilla' ? 'true' : 'false' }}">
+    <i class="fa-solid fa-file-pen me-1"></i> Planilla y Completar Datos
+    @if (isset($planillaVersiones) && $planillaVersiones->count() > 0)
+      <span class="badge bg-primary ms-1">v{{ $planillaVersiones->first()->version_number }}</span>
+    @endif
+  </button>
   @if ($puedeEscribir)
     <button type="button" data-target="seccion-remision-notificacion" class="btn-accion {{ $seccionActiva === 'seccion-remision-notificacion' ? 'activo' : '' }}" role="tab" aria-selected="{{ $seccionActiva === 'seccion-remision-notificacion' ? 'true' : 'false' }}">Notificación</button>
     <button type="button" class="btn btn-sm btn-outline-primary fw-semibold ms-auto" data-bs-toggle="modal" data-bs-target="#modalConfirmacionDatos">
@@ -509,9 +516,14 @@
                   <select name="estatus" id="accion" class="form-select form-select-sm @error('estatus') is-invalid @enderror">
                     <option value="">Constancia / diligencia en el trámite (sin cambiar estado)</option>
                     @foreach ($opciones as $code => $etiqueta)
-                      <option value="{{ $code }}" @selected(old('estatus') === $code)>{{ $etiqueta }}</option>
+                      <option value="{{ $code }}" @selected(old('estatus') === $code) @disabled(!empty($bloqueadoPorLapso))>{{ $etiqueta }}@if(!empty($bloqueadoPorLapso)) (Bloqueado: 5 d. hábiles)@endif</option>
                     @endforeach
                   </select>
+                  @if (!empty($bloqueadoPorLapso))
+                    <div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+                      <i class="fa-solid fa-lock me-1"></i> <strong>Proceso bloqueado:</strong> quedan {{ $diasRestantesConfirmacion }} día(s) hábil(es) improrrogable(s) en "En tramitación". Solo puede registrar notas o confirmar la comparecencia en sede.
+                    </div>
+                  @endif
                   <div id="ayuda-accion-manual" class="form-text texto-ajustable">Asienta una actuación o nota cronológica conservando el estado actual del expediente.</div>
                   @error('estatus') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
@@ -731,6 +743,7 @@
                   $isDerivation     = $h->action_type === 'DERIVATION'  || ($h->payload['accion'] ?? '') === 'DERIVATION';
                   $isCitizenResp    = $h->action_type === 'CITIZEN_RESPONSE' || ($h->payload['accion'] ?? '') === 'CITIZEN_RESPONSE';
                   $isDocCheck       = $h->action_type === 'DOCUMENT_CHECK';
+                  $isPlanillaUpdate = $h->action_type === 'PLANILLA_UPDATE';
 
                   $codigoDestino    = $h->payload['a'] ?? '';
                   $nombreEstadoHist = $etiquetasFaseEstado[$codigoDestino]
@@ -744,6 +757,7 @@
                     $isDerivation     => 'Derivación formal registrada',
                     $isCitizenResp    => 'Respuesta ciudadana emitida',
                     $isDocCheck       => 'Verificación de recaudos y comparecencia',
+                    $isPlanillaUpdate => 'Actualización de planilla (v' . ($h->payload['version'] ?? '?') . ')',
                     default           => 'Constancia / diligencia registrada',
                   };
                 @endphp
@@ -844,7 +858,24 @@
 
         <div class="mb-3 min-w-0">
           <div class="text-muted small fw-semibold mb-1">Narración circunstanciada de los hechos</div>
-          <div class="border rounded p-3 bg-light texto-ajustable" style="white-space: pre-wrap; font-size:0.92rem;">{{ $e->narrative }}</div>
+          @php
+            $narrCompletaOac = (string) ($e->narrative ?? '');
+            $narrExcedeOac = mb_strlen($narrCompletaOac) > 3000;
+            $narrCortaOac = $narrExcedeOac ? mb_substr($narrCompletaOac, 0, 3000) : $narrCompletaOac;
+          @endphp
+          <div class="border rounded p-3 bg-light texto-ajustable" style="white-space: pre-wrap; font-size:0.92rem;">
+            <span id="oac-narr-corta">{{ $narrCortaOac }}@if($narrExcedeOac)…@endif</span>@if($narrExcedeOac)<span id="oac-narr-completa" class="d-none">{{ $narrCompletaOac }}</span>@endif
+          </div>
+          @if ($narrExcedeOac)
+            <button type="button" class="btn btn-sm btn-link px-0 mt-1 fw-semibold" id="btn-toggle-narr-oac" onclick="
+              const c = document.getElementById('oac-narr-corta');
+              const f = document.getElementById('oac-narr-completa');
+              const expandido = !f.classList.contains('d-none');
+              f.classList.toggle('d-none', expandido);
+              c.classList.toggle('d-none', !expandido);
+              this.textContent = expandido ? 'Mostrar más' : 'Mostrar menos';
+            ">Mostrar más</button>
+          @endif
         </div>
 
         @if ($e->analyst_notes)
@@ -1651,6 +1682,214 @@
       </div>
     </div>
     @endif
+
+    {{-- ══════════════════════════════════════════════════
+         PLANILLA FINAL: COMPLETAR SOLO CAMPOS VACÍOS + BITÁCORA
+    ══════════════════════════════════════════════════ --}}
+    <div id="seccion-planilla" class="card-seccion seccion-expediente {{ $seccionActiva !== 'seccion-planilla' ? 'd-none' : '' }}" role="tabpanel">
+      <div class="card-seccion-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="min-w-0">
+          <div class="seccion-titulo">Planilla Final — Completar Datos Faltantes y Bitácora</div>
+          <p class="seccion-subtitulo">
+            Solo los campos que <strong>no fueron llenados</strong> por el ciudadano pueden ser completados aquí. Los campos con información original permanecen bloqueados.
+          </p>
+        </div>
+        <a href="{{ route('denuncias.planilla', $e->tracking_code) }}" class="btn btn-sm btn-outline-dark ver-planilla" data-titulo="{{ $e->case_number }} (Vigente)">
+          <i class="fa-solid fa-print me-1"></i> Imprimir Planilla Vigente
+        </a>
+      </div>
+
+      <div class="card-seccion-body">
+        @php
+          $hayVaciosCit = collect($estructuraPlanilla['ciudadano'] ?? [])->contains('editable', true);
+          $hayVaciosSen = collect($estructuraPlanilla['senalados'] ?? [])->contains(fn ($g) => collect($g['campos'])->contains('editable', true));
+          $hayVaciosProy = collect($estructuraPlanilla['proyecto'] ?? [])->contains('editable', true);
+          $hayAlgunVacio = $hayVaciosCit || $hayVaciosSen || $hayVaciosProy;
+        @endphp
+
+        <div class="alert alert-info py-2 px-3 small mb-4">
+          <i class="fa-solid fa-circle-info me-1"></i>
+          <strong>Trazabilidad garantizada:</strong> Al guardar los datos faltantes, se archivará la planilla anterior (solo consultable en la bitácora inferior) y se generará una <strong>nueva planilla actualizada</strong> que pasará a ser la versión predominante para impresión y consulta.
+        </div>
+
+        @if ($puedeEscribir)
+          <form method="POST" action="{{ route('oac.expedientes.completarPlanilla', $e) }}" class="mb-4">
+            @csrf
+            <input type="hidden" name="_seccion_activa" value="seccion-planilla">
+
+            {{-- 1. Datos del ciudadano --}}
+            <div class="border rounded p-3 mb-3 bg-light">
+              <div class="fw-bold small text-dark mb-2">1. Datos del Ciudadano (Solicitante)</div>
+              <div class="row g-3">
+                @foreach ($estructuraPlanilla['ciudadano'] ?? [] as $campo)
+                  @php $subKey = substr($campo['key'], strlen('citizen.')); @endphp
+                  <div class="col-12 col-md-6 col-lg-4">
+                    <label class="form-label-sm d-flex align-items-center gap-1">
+                      <span>{{ $campo['label'] }}</span>
+                      @if (!$campo['editable'])
+                        <span class="badge bg-secondary-subtle text-secondary ms-auto" style="font-size:0.68rem;"><i class="fa-solid fa-lock me-1"></i>Llenado</span>
+                      @else
+                        <span class="badge bg-success-subtle text-success ms-auto" style="font-size:0.68rem;">Vacío (editable)</span>
+                      @endif
+                    </label>
+                    @if (!$campo['editable'])
+                      <input type="text" class="form-control form-control-sm bg-white text-muted" value="{{ $campo['value'] }}" disabled readonly>
+                    @elseif ($campo['type'] === 'select' && !empty($campo['options']))
+                      <select name="citizen[{{ $subKey }}]" class="form-select form-select-sm border-success">
+                        <option value="">— Completar —</option>
+                        @foreach ($campo['options'] as $opt)
+                          <option value="{{ $opt }}" @selected(old("citizen.{$subKey}") === $opt)>{{ $opt }}</option>
+                        @endforeach
+                      </select>
+                    @else
+                      <input type="{{ $campo['type'] }}" name="citizen[{{ $subKey }}]" class="form-control form-control-sm border-success" value="{{ old("citizen.{$subKey}") }}" placeholder="Completar campo vacío…">
+                    @endif
+                  </div>
+                @endforeach
+              </div>
+            </div>
+
+            {{-- 2. Datos del señalado(s) --}}
+            @foreach ($estructuraPlanilla['senalados'] ?? [] as $idxSen => $grupoSen)
+              <div class="border rounded p-3 mb-3 bg-light">
+                <div class="fw-bold small text-dark mb-2">2.{{ $idxSen + 1 }} Datos del Señalado — {{ $grupoSen['tipo_nombre'] }}</div>
+                <div class="row g-3">
+                  @foreach ($grupoSen['campos'] as $campo)
+                    @php
+                      $rId = $grupoSen['id'];
+                      $subKey = substr($campo['key'], strlen("respondent.{$rId}."));
+                    @endphp
+                    <div class="col-12 col-md-6">
+                      <label class="form-label-sm d-flex align-items-center gap-1">
+                        <span>{{ $campo['label'] }}</span>
+                        @if (!$campo['editable'])
+                          <span class="badge bg-secondary-subtle text-secondary ms-auto" style="font-size:0.68rem;"><i class="fa-solid fa-lock me-1"></i>Llenado</span>
+                        @else
+                          <span class="badge bg-success-subtle text-success ms-auto" style="font-size:0.68rem;">Vacío (editable)</span>
+                        @endif
+                      </label>
+                      @if (!$campo['editable'])
+                        <input type="text" class="form-control form-control-sm bg-white text-muted" value="{{ $campo['value'] }}" disabled readonly>
+                      @elseif ($campo['type'] === 'select' && !empty($campo['options']))
+                        <select name="respondent[{{ $rId }}][{{ $subKey }}]" class="form-select form-select-sm border-success">
+                          <option value="">— Completar —</option>
+                          @foreach ($campo['options'] as $opt)
+                            <option value="{{ $opt }}" @selected(old("respondent.{$rId}.{$subKey}") === $opt)>{{ $opt }}</option>
+                          @endforeach
+                        </select>
+                      @else
+                        <input type="text" name="respondent[{{ $rId }}][{{ $subKey }}]" class="form-control form-control-sm border-success" value="{{ old("respondent.{$rId}.{$subKey}") }}" placeholder="Completar dato del señalado…">
+                      @endif
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            @endforeach
+
+            {{-- 3. Proyecto Consulta Popular --}}
+            @if (!empty($estructuraPlanilla['proyecto']))
+              <div class="border rounded p-3 mb-3 bg-light">
+                <div class="fw-bold small text-dark mb-2">3. Proyecto de la Consulta Popular Nacional</div>
+                <div class="row g-3">
+                  @foreach ($estructuraPlanilla['proyecto'] as $campo)
+                    @php $subKey = substr($campo['key'], strlen('consulta.')); @endphp
+                    <div class="col-12 col-md-6">
+                      <label class="form-label-sm d-flex align-items-center gap-1">
+                        <span>{{ $campo['label'] }}</span>
+                        @if (!$campo['editable'])
+                          <span class="badge bg-secondary-subtle text-secondary ms-auto" style="font-size:0.68rem;"><i class="fa-solid fa-lock me-1"></i>Llenado</span>
+                        @else
+                          <span class="badge bg-success-subtle text-success ms-auto" style="font-size:0.68rem;">Vacío (editable)</span>
+                        @endif
+                      </label>
+                      @if (!$campo['editable'])
+                        <input type="text" class="form-control form-control-sm bg-white text-muted" value="{{ $campo['value'] }}" disabled readonly>
+                      @else
+                        <input type="text" name="consulta[{{ $subKey }}]" class="form-control form-control-sm border-success" value="{{ old("consulta.{$subKey}") }}" placeholder="Completar código SITUR…">
+                      @endif
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            @endif
+
+            @if ($hayAlgunVacio)
+              <div class="mb-3">
+                <label class="form-label-sm" for="observacion_planilla">Observación para la bitácora (opcional)</label>
+                <textarea name="observacion_planilla" id="observacion_planilla" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Ej.: Datos completados tras comparecencia presencial del denunciante…">{{ old('observacion_planilla') }}</textarea>
+              </div>
+              <button type="submit" class="btn btn-cgp fw-bold">
+                <i class="fa-solid fa-file-circle-plus me-1"></i> Guardar y generar nueva planilla PDF
+              </button>
+            @else
+              <div class="alert alert-success py-2 px-3 small mb-0">
+                <i class="fa-solid fa-circle-check me-1"></i> Todos los campos de la planilla ya se encuentran completos. No hay campos vacíos pendientes por llenar.
+              </div>
+            @endif
+          </form>
+        @endif
+
+        {{-- Bitácora de versiones de la planilla --}}
+        <div class="border-top pt-3">
+          <h6 class="fw-bold text-dark mb-2">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i> Bitácora de Cambios y Versiones de la Planilla
+          </h6>
+          @if (isset($planillaVersiones) && $planillaVersiones->count() > 0)
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Versión</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th>Registrado por</th>
+                    <th>Campos completados / Observación</th>
+                    <th class="text-end">PDF</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @foreach ($planillaVersiones as $ver)
+                    <tr class="{{ $ver->es_vigente ? 'table-primary' : '' }}">
+                      <td class="fw-bold">v{{ $ver->version_number }}</td>
+                      <td>
+                        @if ($ver->es_vigente)
+                          <span class="badge bg-primary">Vigente / Predominante</span>
+                        @else
+                          <span class="badge bg-secondary">Histórica / Anterior</span>
+                        @endif
+                      </td>
+                      <td class="small text-nowrap">{{ $fecha($ver->created_at) }}</td>
+                      <td class="small">{{ $ver->creador ? trim($ver->creador->first_name.' '.$ver->creador->last_name) : 'Portal público' }}</td>
+                      <td class="small">
+                        @if (!empty($ver->campos_completados))
+                          <ul class="mb-1 ps-3">
+                            @foreach ($ver->campos_completados as $lbl => $val)
+                              <li><strong>{{ $lbl }}:</strong> {{ $val }}</li>
+                            @endforeach
+                          </ul>
+                        @endif
+                        @if ($ver->observacion)
+                          <div class="text-muted">{{ $ver->observacion }}</div>
+                        @endif
+                      </td>
+                      <td class="text-end text-nowrap">
+                        <a href="{{ route('oac.expedientes.planillaVersion', [$e, $ver->version_number]) }}" class="btn btn-sm btn-outline-dark ver-planilla" data-titulo="{{ $e->case_number }} (v{{ $ver->version_number }})">
+                          <i class="fa-solid fa-file-pdf me-1"></i> Ver / Imprimir
+                        </a>
+                      </td>
+                    </tr>
+                  @endforeach
+                </tbody>
+              </table>
+            </div>
+          @else
+            <p class="text-muted small mb-0">
+              Aún no se han realizado actualizaciones desde el panel OAC. Actualmente predomina la planilla original generada por el portal público.
+            </p>
+          @endif
+        </div>
+      </div>
+    </div>
 
   </div>{{-- /col-xl-9 --}}
 

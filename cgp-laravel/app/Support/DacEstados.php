@@ -44,8 +44,8 @@ final class DacEstados
     ];
 
     public const DESCRIPCIONES = [
-        'RECEIVED'    => 'Ingreso inicial por el portal público; en espera de recepción en el panel y confirmación de datos en sede.',
-        'PROCESSING'  => 'El trámite fue recibido en la DAC y corre el lapso informativo de 5 días hábiles para consignar recaudos y confirmar datos.',
+        'RECEIVED'    => 'Ingreso inicial por el portal público; en espera de revisión inicial por la DAC. El lapso de 5 días hábiles improrrogables inicia cuando el trámite pasa a "En tramitación".',
+        'PROCESSING'  => 'El trámite se encuentra en tramitación en la DAC. Rige el lapso de 5 días hábiles improrrogables para comparecer con las evidencias y confirmar datos; el proceso permanece bloqueado durante este lapso.',
         'VALUATION'   => 'El expediente cuenta con la documentación completa y se encuentra en revisión y valoración jurídica/técnica.',
         'REMITTED'    => 'Se pasa a una dirección o unidad interna de la Contraloría con asignación de responsable.',
         'DERIVED'     => 'Se envía al ámbito competente (Contraloría del Municipio Páez, CGR, Unidad de Auditoría Interna u otro órgano o ente).',
@@ -55,11 +55,11 @@ final class DacEstados
     public const MENSAJES_POR_DEFECTO = [
         'RECEIVED' => [
             'titulo' => 'Solicitud recibida',
-            'mensaje' => 'Su solicitud ha sido recibida en el sistema de la Dirección de Atención al Ciudadano (DAC). Recuerde que dispone de cinco (5) días hábiles improrrogables para presentarse en la Contraloría a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias.',
+            'mensaje' => 'Su solicitud ha sido recibida en el sistema de la Dirección de Atención al Ciudadano (DAC). En esta etapa inicial aún no inicia el conteo de días hábiles; una vez que su trámite pase a estatus "En tramitación", dispondrá de cinco (5) días hábiles improrrogables para presentarse en la Contraloría a confirmar sus datos y consignar sus evidencias.',
         ],
         'PROCESSING' => [
             'titulo' => 'En tramitación',
-            'mensaje' => 'Su trámite se encuentra en tramitación ante la Dirección de Atención al Ciudadano (DAC), en espera de la confirmación presencial de datos y consignación de los recaudos y soportes correspondientes dentro del lapso de cinco (5) días hábiles.',
+            'mensaje' => 'Su trámite ha pasado a "En tramitación" ante la Dirección de Atención al Ciudadano (DAC). A partir de este momento corre el lapso de cinco (5) días hábiles improrrogables para presentarse en la sede de la Contraloría a confirmar sus datos y consignar las evidencias y soportes físicos (incluyendo la Carta de Exposición de Motivos firmada y con huella, de ser el caso). Durante este lapso el proceso permanece bloqueado.',
         ],
         'VALUATION' => [
             'titulo' => 'En valoración',

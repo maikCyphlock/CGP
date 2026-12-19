@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Oac;
 
 use App\Http\Controllers\Controller;
 use App\Models\CaseFile;
+use App\Models\CasePlanillaVersion;
 use App\Models\Funcionario;
 use App\Support\DacEstados;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -198,20 +199,34 @@ class ExpedienteController extends Controller
         $remisiones = $expediente->remisiones;
         $respuestasCiudadano = $expediente->notificacionesCiudadanas;
 
+        $esEnTramitacion = ($actual->code === 'PROCESSING');
         $deadlineConfirmacion = $expediente->data_confirmation_deadline
             ? \Illuminate\Support\Carbon::parse($expediente->data_confirmation_deadline)->endOfDay()
-            : ($expediente->created_at ? DacEstados::sumarDiasHabiles($expediente->created_at, 5)->endOfDay() : null);
+            : null;
         $diasRestantesConfirmacion = $deadlineConfirmacion ? DacEstados::diasHabilesRestantes($deadlineConfirmacion) : 0;
-        $confirmacionVigente = ($deadlineConfirmacion && now()->lte($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
-        $confirmacionVencida = ($deadlineConfirmacion && now()->gt($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
+        $confirmacionVigente = ($esEnTramitacion && $deadlineConfirmacion && now()->lte($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
+        $confirmacionVencida = ($esEnTramitacion && $deadlineConfirmacion && now()->gt($deadlineConfirmacion) && empty($expediente->data_confirmed_at));
+        $bloqueadoPorLapso = $confirmacionVigente;
 
-        // Si el lapso de 5 días hábiles venció sin confirmación, marcar "Lapso vencido" y avisar al funcionario
-        if ($confirmacionVencida && empty($expediente->expired_notified_at) && in_array($actual->code, ['RECEIVED', 'PROCESSING'], true)) {
+        // Si el lapso de 5 días hábiles improrrogables venció en "En tramitación" sin confirmación, marcar "Lapso vencido" y avisar al funcionario
+        if ($confirmacionVencida && empty($expediente->expired_notified_at) && $actual->code === 'PROCESSING') {
             $expediente->update(['expired_notified_at' => now()]);
             $expediente->registrarAccion($request->user()->id, 'NOTE', [
                 'accion' => 'LAPSO_VENCIDO',
-                'nota' => 'Lapso vencido: transcurrieron los 5 días hábiles desde el registro en línea sin que el ciudadano confirmara sus datos ni consignara recaudos en sede. Puede declarar la improcedencia desde Actuaciones.',
+                'nota' => 'Lapso vencido: transcurrieron los 5 días hábiles improrrogables desde que el trámite pasó a "En tramitación" sin que el ciudadano confirmara sus datos ni consignara recaudos en sede. Puede declarar la improcedencia desde Actuaciones.',
             ]);
+        }
+
+        // Estructura de campos vacíos editables de la planilla y bitácora de versiones
+        $estructuraPlanilla = $expediente->estructuraCamposPlanilla();
+        $planillaVersiones = collect();
+        try {
+            $planillaVersiones = CasePlanillaVersion::with('creador')
+                ->where('case_file_id', $expediente->id)
+                ->orderByDesc('version_number')
+                ->get();
+        } catch (\Throwable $th) {
+            $planillaVersiones = collect();
         }
 
         $deadlineSubsanacion = $expediente->subsanation_deadline ? \Illuminate\Support\Carbon::parse($expediente->subsanation_deadline)->endOfDay() : null;
@@ -290,6 +305,9 @@ class ExpedienteController extends Controller
             'diasRestantesConfirmacion' => max(0, $diasRestantesConfirmacion),
             'confirmacionVigente' => $confirmacionVigente,
             'confirmacionVencida' => $confirmacionVencida,
+            'bloqueadoPorLapso' => $bloqueadoPorLapso,
+            'estructuraPlanilla' => $estructuraPlanilla,
+            'planillaVersiones' => $planillaVersiones,
             'deadlineSubsanacion' => $deadlineSubsanacion,
             'diasHabilesSubsanacion' => $diasHabilesSubsanacion,
             'subsanacionVigente' => $subsanacionVigente,
@@ -525,6 +543,50 @@ class ExpedienteController extends Controller
         abort_unless($f && Storage::exists($f->storage_url), 404, 'El archivo no existe.');
 
         return Storage::download($f->storage_url, $f->original_name);
+    }
+
+    /** Completa únicamente los campos vacíos de la planilla final y genera una nueva versión en bitácora. */
+    public function completarPlanilla(Request $request, CaseFile $expediente)
+    {
+        $d = $request->validate([
+            'citizen' => 'nullable|array',
+            'citizen.*' => 'nullable|string|max:250',
+            'respondent' => 'nullable|array',
+            'respondent.*' => 'nullable|array',
+            'respondent.*.*' => 'nullable|string|max:250',
+            'consulta' => 'nullable|array',
+            'consulta.*' => 'nullable|string|max:100',
+            'observacion_planilla' => 'nullable|string|max:1000',
+        ]);
+
+        $resultado = $expediente->completarPlanillaYVersionar(
+            $d,
+            $request->user(),
+            $d['observacion_planilla'] ?? null
+        );
+
+        if (isset($resultado['error'])) {
+            return redirect()->route('oac.expedientes.show', $expediente)
+                ->with('seccion_activa', 'seccion-planilla')
+                ->withErrors(['planilla' => $resultado['error']])
+                ->withInput();
+        }
+
+        return redirect()->route('oac.expedientes.show', $expediente)
+            ->with('seccion_activa', 'seccion-planilla')
+            ->with('ok', $resultado['ok']);
+    }
+
+    /** Descarga/visualiza el PDF de una versión específica de la planilla (vigente o histórica). */
+    public function planillaVersion(CaseFile $expediente, int $version)
+    {
+        $reg = CasePlanillaVersion::where('case_file_id', $expediente->id)
+            ->where('version_number', $version)
+            ->firstOrFail();
+
+        abort_unless($reg->pdf_path && Storage::exists($reg->pdf_path), 404, 'El archivo PDF de esta versión no está disponible.');
+
+        return Storage::response($reg->pdf_path, $reg->pdf_name ?: "planilla-{$expediente->case_number}-v{$version}.pdf");
     }
 
     private function estatus()

@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\CaseFile;
+use App\Models\CasePlanillaVersion;
 use App\Models\Profesion;
+use App\Support\PlantillaExposicionGenerator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -75,7 +78,7 @@ class DenunciaController extends Controller
             'ciudadano.profesion' => ['nullable', 'string', 'max:80', Rule::exists('profesiones', 'nombre')->where('activo', true)],
             'ciudadano.ocupacion' => 'nullable|string|max:80',
             'ciudadano.correo' => ['required', 'email', 'max:150', 'regex:/^[a-zA-Z0-9._%+-]+@gmail\.com$/i'],
-            'ciudadano.telf_cel' => 'nullable|string|max:15',
+            'ciudadano.telf_cel' => 'required|string|max:15',
             'ciudadano.telf_hab' => 'nullable|string|max:15',
             'ciudadano.direccion' => 'required|string|min:10|max:250',
             'ciudadano.parroquia' => 'nullable|string|max:80',
@@ -105,8 +108,8 @@ class DenunciaController extends Controller
             'proyecto.monto' => 'exclude_unless:es_consulta,true|required|numeric|gt:0',
             'proyecto.financiador' => 'exclude_unless:es_consulta,true|required|string|min:3|max:200',
             'proyecto.situr' => ['nullable', 'string', 'regex:'.self::RE_SITUR],
-            'narracion' => 'required|string|min:50|max:3500',
-            'otra_instancia' => ['exclude_unless:tipo_tramite,denuncia', 'required', Rule::in(['si', 'no', 'no_se', true, false, 1, 0, '1', '0'])],
+            'narracion' => 'required|string|min:50|max:20000',
+            'otra_instancia' => ['exclude_unless:tipo_tramite,denuncia', 'required', Rule::in(['si', 'no', true, false, 1, 0, '1', '0'])],
             'cual_instancia' => 'exclude_unless:tipo_tramite,denuncia|required_if:otra_instancia,si,true,1|nullable|string|max:200',
             'acepta_declaracion' => 'accepted',
         ], [
@@ -410,47 +413,49 @@ class DenunciaController extends Controller
     public function planilla(string $trackingCode)
     {
         $datos = CaseFile::datosParaPlanilla($trackingCode);
-        $pdf = $this->generarPlanillaUnaPagina($datos);
+        $case = $datos['case'];
 
-        return $pdf->stream("planilla-{$datos['case']->case_number}.pdf");
-    }
-
-    /** Ajusta progresivamente el escalado (DPI) y la densidad hasta que la planilla entre completa en una sola hoja carta. */
-    private function generarPlanillaUnaPagina(array $datos)
-    {
-        $narrativa = (string) ($datos['case']->narrative ?? '');
-        $peso = mb_strlen($narrativa) + (substr_count($narrativa, "\n") * 75) + (max(0, count($datos['senalados']) - 3) * 140);
-
-        $dpi = match (true) {
-            $peso > 2600 => 136,
-            $peso > 1800 => 126,
-            $peso > 1100 => 116,
-            default => 104,
-        };
-
-        $margenMm = $peso > 2500 ? 8 : ($peso > 1600 ? 9 : 10);
-        $narrFontPx = $peso > 2500 ? 7.8 : ($peso > 1600 ? 8.6 : ($peso > 700 ? 9.4 : 10.0));
-
-        for ($intento = 0; $intento < 10; $intento++) {
-            $pdf = Pdf::loadView('pdf.planilla', $datos + [
-                'margenMm' => $margenMm,
-                'narrFontPx' => $narrFontPx,
-            ])
-                ->setPaper('letter')
-                ->setOption('dpi', $dpi);
-
-            $dompdf = $pdf->getDomPDF();
-            $dompdf->render();
-
-            if ($dompdf->get_canvas()->get_page_count() <= 1) {
-                return $pdf;
+        // Si existe una versión vigente (actualizada desde OAC), esa predomina al mostrarse.
+        try {
+            $vigente = CasePlanillaVersion::where('case_file_id', $case->id)
+                ->where('es_vigente', true)
+                ->orderByDesc('version_number')
+                ->first();
+            if ($vigente && $vigente->pdf_path && Storage::exists($vigente->pdf_path)) {
+                return Storage::response($vigente->pdf_path, $vigente->pdf_name ?: "planilla-{$case->case_number}.pdf");
             }
-
-            $dpi += 10;
-            $margenMm = max(6, $margenMm - 1);
-            $narrFontPx = max(6.4, $narrFontPx - 0.5);
+        } catch (\Throwable $th) {
+            // Si la tabla aún no existe en algún entorno, se genera al vuelo normalmente.
         }
 
-        return $pdf;
+        $pdf = CaseFile::generarPlanillaUnaPagina($datos);
+
+        return $pdf->stream("planilla-{$case->case_number}.pdf");
+    }
+
+    /** Descarga la plantilla formal editable de Carta de Exposición de Motivos en Word (.docx). */
+    public function descargarPlantillaDocx(Request $request)
+    {
+        $datos = $request->only(['nombre', 'cedula', 'direccion', 'telefono', 'correo', 'expediente', 'narracion']);
+        $binario = PlantillaExposicionGenerator::generarDocx($datos);
+
+        return response($binario, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'Content-Disposition' => 'attachment; filename="Carta-Exposicion-de-Motivos-CMP.docx"',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
+    }
+
+    /** Descarga la plantilla formal editable de Carta de Exposición de Motivos en LibreOffice (.odt). */
+    public function descargarPlantillaOdt(Request $request)
+    {
+        $datos = $request->only(['nombre', 'cedula', 'direccion', 'telefono', 'correo', 'expediente', 'narracion']);
+        $binario = PlantillaExposicionGenerator::generarOdt($datos);
+
+        return response($binario, 200, [
+            'Content-Type' => 'application/vnd.oasis.opendocument.text',
+            'Content-Disposition' => 'attachment; filename="Carta-Exposicion-de-Motivos-CMP.odt"',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
     }
 }

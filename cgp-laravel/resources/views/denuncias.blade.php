@@ -395,8 +395,8 @@
             </svg>
           </span>
           <div>
-            <strong>Validación Presencial de Identidad:</strong>
-            Una vez registrado su trámite en el sistema, el ciudadano deberá <strong>asistir presencialmente a la sede de la Contraloría para validar su identidad dentro de un lapso de cinco (5) días hábiles</strong>, el cual coincide con el mismo plazo de cinco (5) días hábiles establecido para consignar físicamente el documento impreso y las evidencias probatorias correspondientes.
+            <strong>Validación Presencial de Identidad y Evidencias:</strong>
+            El lapso de <strong>cinco (5) días hábiles improrrogables</strong> para acudir presencialmente a la sede de la Contraloría a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, de ser el caso) <strong>aplica a partir del momento en que su trámite pasa al estatus "En tramitación"</strong>. Durante ese lapso el proceso permanece bloqueado hasta que se confirme la comparecencia o concluya el plazo.
           </div>
         </div>
         <div style="text-align: center; margin-bottom: 20px; display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
@@ -870,7 +870,7 @@
                            <span class="error-msg" id="cit-lugar-nac-err">Seleccione el lugar de nacimiento.</span>
                          </td>
                         <td>
-                          <select id="cit-edu" class="form-select">
+                          <select id="cit-edu" class="form-select" onchange="actualizarBloqueoProfesionPorEducacion()">
                             <option value="">-- Seleccione --</option>
                             <option>Sin instrucción / Ninguno</option>
                             <option>Educación Inicial / Preescolar</option>
@@ -893,6 +893,7 @@
                             @endforeach
                             <option value="Otra">Otra</option>
                           </select>
+                          <small id="cit-profesion-nota-bloqueo" class="text-muted" style="display:none; font-size:0.74rem;">No aplica para el nivel educativo seleccionado.</small>
                           <input type="text" id="cit-profesion-otra" class="form-control mt-1" placeholder="Especifique su profesión..." style="display:none;" maxlength="80">
                           <span class="error-msg" id="cit-profesion-err">Seleccione una profesión.</span>
                         </td>
@@ -1034,7 +1035,27 @@
                   </div>
                 </div>
 
-                {{-- 6. Teléfono Habitación --}}
+                {{-- 6. Teléfono Celular --}}
+                <div class="col-md-4">
+                  <div class="form-group">
+                    <label class="form-label">Teléfono Celular <span class="required" style="color:#1565c0;">*</span></label>
+                    <div style="display:flex;gap:6px;">
+                      <select id="cit-telf-cel-cod" class="form-select" style="max-width:110px;flex-shrink:0;">
+                        <option value="">Cód.</option>
+                        <option value="0412">0412</option>
+                        <option value="0414">0414</option>
+                        <option value="0416">0416</option>
+                        <option value="0422">0422</option>
+                        <option value="0424">0424</option>
+                        <option value="0426">0426</option>
+                      </select>
+                      <input type="tel" id="cit-telf-cel-num" class="form-control" placeholder="1234567" maxlength="7">
+                    </div>
+                    <span class="error-msg" id="cit-telf-cel-err">Indique el código de operadora y los 7 dígitos de su teléfono celular.</span>
+                  </div>
+                </div>
+
+                {{-- 7. Teléfono Habitación --}}
                 <div class="col-md-4">
                   <div class="form-group">
                     <label class="form-label">Teléfono Habitación</label>
@@ -1057,26 +1078,6 @@
                       <input type="tel" id="cit-telf-hab-num" class="form-control" placeholder="1234567" maxlength="7">
                     </div>
                     <span class="error-msg" id="cit-telf-hab-err">Complete el código de área y los 7 dígitos.</span>
-                  </div>
-                </div>
-
-                {{-- 7. Teléfono Celular --}}
-                <div class="col-md-4">
-                  <div class="form-group">
-                    <label class="form-label">Teléfono Celular</label>
-                    <div style="display:flex;gap:6px;">
-                      <select id="cit-telf-cel-cod" class="form-select" style="max-width:110px;flex-shrink:0;">
-                        <option value="">Cód.</option>
-                        <option value="0412">0412</option>
-                        <option value="0414">0414</option>
-                        <option value="0416">0416</option>
-                        <option value="0422">0422</option>
-                        <option value="0424">0424</option>
-                        <option value="0426">0426</option>
-                      </select>
-                      <input type="tel" id="cit-telf-cel-num" class="form-control" placeholder="1234567" maxlength="7">
-                    </div>
-                    <span class="error-msg" id="cit-telf-cel-err">Complete el número celular.</span>
                   </div>
                 </div>
 
@@ -1343,29 +1344,51 @@
 
               <div id="aviso-carta-exposicion-denuncia" style="display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#eff6ff; border:1px solid #bfdbfe; border-left:4px solid #1565c0; border-radius:6px; padding:12px 14px; margin-bottom:16px;">
                 <div style="font-size:0.84rem; color:#1e3a8a; line-height:1.45; flex:1; min-width:220px;">
-                  <strong>¿Necesita detallar más los hechos?</strong> Puede entregar físicamente una <strong>Carta de Exposición de Motivos</strong> (firmada y con huella dactilar) en la Contraloría dentro de los <strong>5 días hábiles</strong>.
+                  Su relato completo (hasta <strong>20.000 caracteres</strong>) queda guardado en el sistema. Puede descargar la plantilla formal editable (Word o LibreOffice) con línea de firma y huella dactilar para consignarla físicamente cuando su trámite pase a <strong>"En tramitación"</strong> (5 días hábiles improrrogables).
                 </div>
-                <button type="button" class="btn btn-sm btn-primary fw-semibold" style="background:#1565c0; border-color:#1565c0; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;" onclick="abrirModalCartaExposicionDenuncia()">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                    <line x1="16" y1="13" x2="8" y2="13"/>
-                    <line x1="16" y1="17" x2="8" y2="17"/>
-                  </svg>
-                  Ver indicaciones y ejemplo
-                </button>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                  <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" style="white-space:nowrap;" onclick="descargarPlantillaExposicion('docx')" title="Descargar plantilla editable en Word (.docx)">
+                    Word (.docx)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-success fw-semibold" style="white-space:nowrap;" onclick="descargarPlantillaExposicion('odt')" title="Descargar plantilla editable en LibreOffice (.odt)">
+                    LibreOffice (.odt)
+                  </button>
+                  <button type="button" class="btn btn-sm btn-primary fw-semibold" style="background:#1565c0; border-color:#1565c0; white-space:nowrap; display:inline-flex; align-items:center; gap:6px;" onclick="abrirModalCartaExposicionDenuncia()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <line x1="16" y1="13" x2="8" y2="13"/>
+                      <line x1="16" y1="17" x2="8" y2="17"/>
+                    </svg>
+                    Ver indicaciones y ejemplo
+                  </button>
+                </div>
               </div>
 
               <div class="form-group">
-                <label class="form-label">
-                  Narración Circunstanciada / Descripción del Requerimiento <span class="required" style="color:#1565c0;">*</span>
-                </label>
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                  <label class="form-label" style="margin:0;">
+                    Narración Circunstanciada De Los Hechos<span class="required" style="color:#1565c0;">*</span>
+                  </label>
+                  <button type="button" id="btn-dictado-voz" class="btn btn-sm btn-outline-primary" onclick="alternarDictadoVoz()" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; border-radius:20px; padding:4px 12px;">
+                    <svg id="icono-dictado-voz" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                      <line x1="12" y1="19" x2="12" y2="23"/>
+                      <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                    <span id="texto-dictado-voz">Dictar por voz</span>
+                  </button>
+                </div>
+                <div id="estado-dictado-voz" style="display:none; font-size:0.8rem; color:#dc2626; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:6px 10px; margin-bottom:8px;">
+                  ● Escuchando… hable con claridad. Puede decir <strong>"coma"</strong>, <strong>"punto"</strong>, <strong>"dos puntos"</strong> o <strong>"nuevo párrafo"</strong> para puntuar el texto.
+                </div>
                 <textarea id="narracion" class="form-textarea"
-                  placeholder="Describa detalladamente su trámite..."
-                  maxlength="3500" oninput="actualizarContadorNarracion(this)" style="min-height:140px;"></textarea>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                  placeholder="Describa detalladamente su trámite o utilice el botón «Dictar por voz»..."
+                  maxlength="20000" oninput="actualizarContadorNarracion(this)" style="min-height:170px;"></textarea>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;flex-wrap:wrap;gap:6px;">
                   <span class="error-msg" id="narracion-err">La narración debe tener al menos 50 caracteres.</span>
-                  <span class="contador-chars" id="narracion-contador">0 / 3500 caracteres</span>
+                  <span class="contador-chars" id="narracion-contador">0 / 20000 caracteres</span>
                 </div>
               </div>
 
@@ -1383,10 +1406,6 @@
                     <label class="check-item">
                       <input type="radio" name="otra_instancia" value="no" onchange="toggleOtraInstancia('no')">
                       <label>No</label>
-                    </label>
-                    <label class="check-item">
-                      <input type="radio" name="otra_instancia" value="no_se" onchange="toggleOtraInstancia('no_se')">
-                      <label>No sé</label>
                     </label>
                   </div>
                   <span class="error-msg" id="otra-inst-err">Debe indicar si la situación irregular ya fue denunciada ante otro organismo.</span>
@@ -1714,17 +1733,17 @@
               </div>
             </div>
 
-            <!-- BANNER REGLA DE NEGOCIO: 5 DÍAS HÁBILES IMPRORROGABLES -->
+            <!-- BANNER REGLA DE NEGOCIO: INFORMACIÓN QUE DEBE TENER EN CUENTA -->
             <div id="banner-lapso-confirmacion-exito" style="background:#f0f7ff; border:1px solid #bfdbfe; border-left:4px solid #1d4ed8; border-radius:8px; padding:16px 20px; margin-bottom:24px; text-align:justify;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="color:#1e40af; font-size:0.96rem;">Lapso de Comparecencia para Confirmación de Datos</strong>
+                <strong style="color:#1e40af; font-size:0.96rem;">Información que debe tener en cuenta</strong>
                 <span class="badge bg-primary" id="badge-lapso-dias" style="background-color:#1565c0 !important; font-size:0.82rem; padding:5px 10px;">5 Días Hábiles Improrrogables</span>
               </div>
               <p style="font-size:0.88rem; color:#1e3a8a; margin:0 0 8px 0; text-align:justify;">
-                Dispone de un lapso de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> (hasta el <strong id="lapso-fecha-display">—</strong>) para presentarse en la sede de la <strong>Contraloría del Municipio Páez</strong> a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias. <strong>Lo ideal es entregar todo cuanto antes.</strong>
+                Por el momento su solicitud se encuentra en estatus <strong>Recibido</strong>. Le recomendamos mantenerse atento a la evolución de su trámite en la sección <em>Consultar Estado de Trámite</em>, ya que una vez cambie a estatus <strong>"En tramitación"</strong> dispondrá de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> para acudir presencialmente a la sede de la <strong>Contraloría del Municipio Páez</strong> a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, si aplica). <span id="lapso-fecha-display" style="display:none;">—</span>
               </p>
               <div style="font-size:0.82rem; color:#475569;">
-                Código de expediente: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Puede consultar el estado de su trámite en la sección <em>Consultar Estado de Trámite</em>.
+                Código de expediente: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Consulte el avance en la sección <em>Consultar Estado de Trámite</em> para saber cuándo pase a <strong>"En tramitación"</strong>.
               </div>
             </div>
 
@@ -1938,7 +1957,7 @@
               Notificación Oficial
             </strong>
             <p style="margin: 0; font-size: 0.9rem; line-height: 1.5; text-align: justify; color: #1e3a5f;">
-              Una vez registrado su trámite en el sistema, el ciudadano deberá <strong>asistir presencialmente a la sede de la Contraloría para validar su identidad dentro de un lapso de cinco (5) días hábiles</strong>.
+              El lapso de <strong>cinco (5) días hábiles improrrogables</strong> para asistir presencialmente a la sede de la Contraloría a validar su identidad y consignar sus evidencias <strong>aplica a partir del momento en que su trámite pasa al estatus "En tramitación"</strong> (no inmediatamente al registrarlo en línea).
             </p>
           </div>
 
@@ -1947,7 +1966,10 @@
           </h6>
           <ul style="font-size: 0.88rem; line-height: 1.6; color: #495057; padding-left: 20px; margin-bottom: 16px; text-align: justify;">
             <li style="margin-bottom: 6px;">
-              <strong>Mismo plazo para evidencias y recaudos:</strong> Este lapso de cinco (5) días hábiles coincide con el mismo período establecido para consignar físicamente el documento final impreso y las evidencias probatorias correspondientes.
+              <strong>Mismo plazo para evidencias y recaudos:</strong> Una vez el trámite pase a <strong>"En tramitación"</strong>, se habilitan los cinco (5) días hábiles improrrogables para consignar físicamente el documento final impreso, la Carta de Exposición de Motivos (firmada y con huella, de ser el caso) y las evidencias probatorias correspondientes.
+            </li>
+            <li style="margin-bottom: 6px;">
+              <strong>Bloqueo del proceso durante el lapso:</strong> Mientras transcurran esos cinco (5) días hábiles improrrogables sin confirmación presencial, el proceso del trámite permanecerá bloqueado en "En tramitación".
             </li>
             <li>
               <strong>Presentación de documento original:</strong> Al acudir a la sede de la Contraloría, deberá presentar su cédula de identidad o pasaporte vigente para formalizar la verificación de su identidad.
@@ -2030,16 +2052,33 @@
 
           <div style="background: #e8f4fd; border-left: 4px solid #1565c0; border-radius: 6px; padding: 14px 16px; margin-bottom: 16px;">
             <strong style="color: #0d47a1; display: block; margin-bottom: 6px; font-size: 0.94rem;">
-              Entrega física opcional para ampliar la descripción de los hechos
+              Planilla en una sola página y Carta de Exposición de Motivos
             </strong>
             <p style="margin: 0; font-size: 0.88rem; color: #1e3a5f; line-height: 1.55; text-align: justify;">
-              Si necesita plasmar los hechos con mayor amplitud, además del resumen en este formulario, <strong>puede entregar físicamente una Carta de Exposición de Motivos</strong> donde podrá ser más extenso al redactar su denuncia. Este documento debe estar <strong>debidamente firmado</strong> y contener su <strong>huella dactilar</strong>.
+              La planilla PDF muestra un extracto de su relato para mantenerse en una sola página, mientras que la descripción completa (hasta <strong>20.000 caracteres</strong>, redactada o dictada por voz) queda resguardada en el sistema. Para consignar el texto íntegro en físico, utilice la plantilla editable con línea de <strong>firma</strong> y <strong>huella dactilar</strong>.
             </p>
           </div>
 
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px;">
+            <strong style="color: #166534; display: block; margin-bottom: 6px; font-size: 0.92rem;">
+              Plantilla editable en Word (.docx) o LibreOffice (.odt)
+            </strong>
+            <p style="margin: 0 0 10px 0; font-size: 0.84rem; color: #14532d; line-height: 1.5; text-align: justify;">
+              Ambos formatos incluyen encabezado y pie de página editables y se precargan con los datos que ya haya escrito en el formulario.
+            </p>
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+              <button type="button" class="btn btn-sm btn-primary fw-semibold" onclick="descargarPlantillaExposicion('docx')" style="background:#1565c0; border-color:#1565c0;">
+                Descargar en Word (.docx)
+              </button>
+              <button type="button" class="btn btn-sm btn-success fw-semibold" onclick="descargarPlantillaExposicion('odt')" style="background:#15803d; border-color:#15803d;">
+                Descargar en LibreOffice (.odt)
+              </button>
+            </div>
+          </div>
+
           <div style="background: #fff8e1; border: 1px solid #ffe082; border-left: 4px solid #f59e0b; border-radius: 6px; padding: 12px 16px; margin-bottom: 16px; font-size: 0.86rem; color: #78350f; text-align: justify;">
-            <strong>Plazo de consignación presencial:</strong>
-            Esta Carta de Exposición de Motivos debe llevarla físicamente a la sede de la <strong>Contraloría del Municipio Páez</strong> dentro de los <strong>cinco (5) días hábiles</strong> siguientes al registro de su denuncia.
+            <strong>Plazo de consignación:</strong>
+            Debe entregarla físicamente en la sede de la <strong>Contraloría del Municipio Páez</strong> dentro de los <strong>5 días hábiles improrrogables</strong> que inician cuando su trámite pase a estatus <strong>"En tramitación"</strong>.
           </div>
 
           <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px;">
@@ -2088,7 +2127,7 @@
               </div>
 
               <div style="text-align: justify; margin-bottom: 12px;">
-                Consigno la presente exposición de motivos dentro del lapso de cinco (5) días hábiles establecido ante la Contraloría del Municipio Páez para los fines legales consiguientes.
+                Consigno la presente exposición de motivos dentro del lapso de cinco (5) días hábiles improrrogables correspondiente a la fase "En tramitación" ante la Contraloría del Municipio Páez para los fines legales consiguientes.
               </div>
 
               <div style="display: flex; justify-content: space-between; align-items: flex-end; padding: 10px 14px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 6px; margin-bottom: 12px;">
@@ -3431,14 +3470,22 @@
           bloqueLapso.style.borderLeftColor = '#dc2626';
           bloqueLapso.style.borderColor = '#fecaca';
           titLapso.innerHTML = '<span style="color:#dc2626;">⚠ Lapso Vencido</span>';
-          txtLapso.innerHTML = `El lapso de 5 días hábiles improrrogables venció el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong> sin confirmación presencial en sede.`;
+          txtLapso.innerHTML = `El lapso de 5 días hábiles improrrogables en estatus "En tramitación" venció el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong> sin confirmación presencial en sede.`;
           if (detFunc) detFunc.style.display = 'none';
-        } else {
+        } else if (r.confirmacion_vigente) {
+          bloqueLapso.style.borderLeftColor = '#d97706';
+          bloqueLapso.style.borderColor = '#fde68a';
+          titLapso.innerHTML = `<span style="color:#b45309;">🔒 Trámite En Tramitación — Bloqueado por lapso de 5 días hábiles</span> <span style="background:#fee2e2; color:#dc2626; font-size:0.8rem; padding:2px 8px; border-radius:4px; font-weight:700;">${r.dias_restantes_confirmacion} día(s) hábil(es) restante(s)</span>`;
+          txtLapso.innerHTML = `Su trámite está en <strong>"En tramitación"</strong>. Dispone de <strong style="color:#dc2626;">5 días hábiles improrrogables</strong> (hasta el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong>) para presentarse en la sede de la Contraloría del Municipio Páez a confirmar sus datos y consignar sus evidencias físicas. Durante este lapso el proceso permanece bloqueado.`;
+          if (detFunc) detFunc.style.display = 'none';
+        } else if (r.estatus_codigo === 'RECEIVED') {
           bloqueLapso.style.borderLeftColor = '#2563eb';
           bloqueLapso.style.borderColor = '#bfdbfe';
-          titLapso.innerHTML = `<span style="color:#1e40af;">Lapso de Comparecencia en Sede</span> <span style="background:#fee2e2; color:#dc2626; font-size:0.8rem; padding:2px 8px; border-radius:4px; font-weight:700;">${r.dias_restantes_confirmacion} día(s) hábil(es) restante(s)</span>`;
-          txtLapso.innerHTML = `Dispone de <strong style="color:#dc2626;">5 días hábiles improrrogables</strong> (hasta el <strong>${escaparHtml(r.data_confirmation_deadline)}</strong>) para presentarse en la sede de la Contraloría del Municipio Páez a confirmar sus datos, validar o rectificar el expediente y consignar sus evidencias. Lo ideal es entregar todo cuanto antes.`;
+          titLapso.innerHTML = `<span style="color:#1e40af;">Solicitud en Revisión Inicial (Recibido)</span>`;
+          txtLapso.innerHTML = `El lapso de <strong>5 días hábiles improrrogables</strong> para acudir presencialmente con sus evidencias aún no ha iniciado. Comenzará a correr únicamente cuando su trámite pase a estatus <strong>"En tramitación"</strong>.`;
           if (detFunc) detFunc.style.display = 'none';
+        } else {
+          bloqueLapso.style.display = 'none';
         }
       } else {
         bloqueLapso.style.display = 'none';
@@ -4059,7 +4106,7 @@
                   errMapa.classList.add('visible');
                 }
                 if (st) {
-                  st.innerHTML = '<span style="color:#dc2626; font-weight:bold;">⚠️ Ubicación fuera del Municipio Páez. Este trámite corresponde a la Contraloría del municipio o estado correspondiente.</span>';
+                  st.innerHTML = '<span style="color:#dc2626; font-weight:bold;"> Ubicación fuera del Municipio Páez. Este trámite corresponde a la Contraloría del municipio o estado correspondiente.</span>';
                 }
                 mostrarAlertaSistema(
                   'Competencia territorial',
@@ -4277,7 +4324,7 @@
       document.getElementById('res-correo').textContent = document.getElementById('cit-correo').value;
       const codTel = document.getElementById('cit-telf-cel-cod').value;
       const numTel = document.getElementById('cit-telf-cel-num').value;
-      document.getElementById('res-hechos').textContent = document.getElementById('narracion').value || 'Sin descripción';
+      renderTextoConMostrarMas('res-hechos', document.getElementById('narracion').value || 'Sin descripción', 3000);
 
       const parr = (document.getElementById('cit-parroquia')?.value === 'Otra' ? document.getElementById('cit-parroquia-otra')?.value : document.getElementById('cit-parroquia')?.value) || 'No especificó';
       const mun = (document.getElementById('cit-municipio')?.value === 'Otro' ? document.getElementById('cit-municipio-otro')?.value : document.getElementById('cit-municipio')?.value) || 'Páez';
@@ -4661,7 +4708,7 @@
       }
 
       // Hechos
-      document.getElementById('print-hechos').textContent = document.getElementById('narracion').value || '';
+      renderTextoConMostrarMas('print-hechos', document.getElementById('narracion').value || '', 3000);
       const filaOtraPrint = document.getElementById('print-fila-otra-instancia');
       if (tipoTramite === 'denuncia') {
         if (filaOtraPrint) filaOtraPrint.style.display = '';
@@ -4669,8 +4716,6 @@
         if (instaRadio) {
           if (instaRadio.value === 'si') {
             document.getElementById('print-otra-instancia').textContent = `Denunciada previamente en: ${document.getElementById('cual-instancia').value || 'Organismo no especificado'}`;
-          } else if (instaRadio.value === 'no_se') {
-            document.getElementById('print-otra-instancia').textContent = 'No sabe si ha sido denunciada ante otro organismo';
           } else {
             document.getElementById('print-otra-instancia').textContent = 'Trámite originario (No se ha presentado ante otro organismo)';
           }
@@ -4700,6 +4745,297 @@
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+
+    /* ── Bloqueo de "Profesión" según Nivel Educativo ── */
+    const NIVELES_SIN_PROFESION = [
+      'Educación Inicial / Preescolar',
+      'Primaria',
+      'Secundaria / Bachillerato'
+    ];
+
+    function actualizarBloqueoProfesionPorEducacion() {
+      const selEdu = document.getElementById('cit-edu');
+      const selProf = document.getElementById('cit-profesion');
+      const inputOtra = document.getElementById('cit-profesion-otra');
+      const nota = document.getElementById('cit-profesion-nota-bloqueo');
+      if (!selEdu || !selProf) return;
+
+      const bloquear = NIVELES_SIN_PROFESION.includes(selEdu.value.trim());
+      if (bloquear) {
+        selProf.value = @json($profesionNinguna);
+        selProf.disabled = true;
+        selProf.style.backgroundColor = '#f1f5f9';
+        selProf.classList.remove('invalid');
+        if (inputOtra) {
+          inputOtra.value = '';
+          inputOtra.style.display = 'none';
+          inputOtra.disabled = true;
+        }
+        if (nota) nota.style.display = 'block';
+        const err = document.getElementById('cit-profesion-err');
+        if (err) err.classList.remove('visible');
+      } else {
+        selProf.disabled = false;
+        selProf.style.backgroundColor = '';
+        if (inputOtra) inputOtra.disabled = false;
+        if (nota) nota.style.display = 'none';
+      }
+    }
+    document.addEventListener('DOMContentLoaded', actualizarBloqueoProfesionPorEducacion);
+
+    /* ── Helper: Mostrar primeros N caracteres con botón "Mostrar más / Mostrar menos" ── */
+    window.renderTextoConMostrarMas = function (elementId, texto, limite = 3000) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const full = String(texto ?? '');
+      const btnId = elementId + '-btn-toggle';
+      const viejoBtn = document.getElementById(btnId);
+      if (viejoBtn) viejoBtn.remove();
+
+      if (full.length <= limite) {
+        el.textContent = full;
+        return;
+      }
+
+      const corto = full.slice(0, limite) + '…';
+      let expandido = false;
+      el.textContent = corto;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = btnId;
+      btn.className = 'btn btn-sm btn-link px-0 mt-1 fw-semibold d-inline-block';
+      btn.style.fontSize = '0.82rem';
+      btn.textContent = 'Mostrar más';
+      btn.addEventListener('click', () => {
+        expandido = !expandido;
+        el.textContent = expandido ? full : corto;
+        btn.textContent = expandido ? 'Mostrar menos' : 'Mostrar más';
+      });
+      el.insertAdjacentElement('afterend', btn);
+    };
+
+    /* ── Dictado por voz sin puntos automáticos espurios y con comandos fiables ── */
+    let reconocimientoVoz = null;
+    let dictandoVoz = false;
+
+    function procesarSegmentoDictado(crudo) {
+      let s = String(crudo || '').trim();
+      if (!s) return { texto: '', sinEspacioFinal: false };
+
+      // 1. Quitar puntuación automática añadida por el motor al inicio o final,
+      //    PERO detectar antes si el usuario dijo explícitamente un comando al final.
+      s = s.replace(/^[.,;:\s]+/, '');
+
+      // Reemplazar comandos hablados (tolerante a mayúsculas, acentos, números y puntuación pegada).
+      const placeholders = {
+        PARRAFO: '\x01PARRAFO\x01',
+        PUNTOCOMA: '\x01PUNTOCOMA\x01',
+        DOSPUNTOS: '\x01DOSPUNTOS\x01',
+        SUSPENSIVOS: '\x01SUSPENSIVOS\x01',
+        INTERROGA: '\x01INTERROGA\x01',
+        EXCLAMA: '\x01EXCLAMA\x01',
+        COMA: '\x01COMA\x01',
+        PUNTO: '\x01PUNTO\x01',
+      };
+
+      s = s
+        .replace(/[.,;:]?\s*\b(nuevo\s+p[aá]rrafo|p[aá]rrafo\s+nuevo|punto\s+y\s+aparte|punto\s+aparte)\b\s*[.,;:]?/gi, placeholders.PARRAFO)
+        .replace(/[.,;:]?\s*\b(punto\s+y\s+coma)\b\s*[.,;:]?/gi, placeholders.PUNTOCOMA)
+        .replace(/[.,;:]?\s*\b(dos\s+puntos|2\s+puntos)\b\s*[.,;:]?/gi, placeholders.DOSPUNTOS)
+        .replace(/[.,;:]?\s*\b(puntos\s+suspensivos)\b\s*[.,;:]?/gi, placeholders.SUSPENSIVOS)
+        .replace(/[.,;:]?\s*\b(signo\s+de\s+interrogaci[oó]n)\b\s*[.,;:]?/gi, placeholders.INTERROGA)
+        .replace(/[.,;:]?\s*\b(signo\s+de\s+exclamaci[oó]n)\b\s*[.,;:]?/gi, placeholders.EXCLAMA)
+        .replace(/[.,;:]?\s*\b(coma)\b\s*[.,;:]?/gi, placeholders.COMA)
+        .replace(/[.,;:]?\s*\b(punto)\b\s*[.,;:]?/gi, placeholders.PUNTO);
+
+      // 2. Si NO termina en un comando explícito de puntuación, eliminar cualquier punto final
+      //    que Chrome/Edge haya agregado automáticamente al pausar.
+      const terminaConPlaceholder = /\x01(PARRAFO|PUNTOCOMA|DOSPUNTOS|SUSPENSIVOS|INTERROGA|EXCLAMA|COMA|PUNTO)\x01\s*$/.test(s);
+      if (!terminaConPlaceholder) {
+        s = s.replace(/[.,]+\s*$/, '');
+      }
+
+      // 3. Sustituir placeholders por signos reales.
+      const sinEspacioFinal = /\x01PARRAFO\x01\s*$/.test(s);
+      s = s
+        .replace(/\x01PARRAFO\x01/g, '\n\n')
+        .replace(/\x01PUNTOCOMA\x01/g, '; ')
+        .replace(/\x01DOSPUNTOS\x01/g, ': ')
+        .replace(/\x01SUSPENSIVOS\x01/g, '... ')
+        .replace(/\x01INTERROGA\x01/g, '? ')
+        .replace(/\x01EXCLAMA\x01/g, '! ')
+        .replace(/\x01COMA\x01/g, ', ')
+        .replace(/\x01PUNTO\x01/g, '. ')
+        .replace(/[ \t]+([.,;:?!])/g, '$1')
+        .replace(/([.,;:?!])([^\s\n.,;:?!])/g, '$1 $2')
+        .replace(/([.,;:])\1+/g, '$1')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n[ \t]+/g, '\n')
+        .replace(/[ \t]{2,}/g, ' ');
+
+      if (!sinEspacioFinal) {
+        s = s.trim();
+      } else {
+        s = s.replace(/[ \t]+$/, '');
+      }
+
+      return { texto: s, sinEspacioFinal };
+    }
+
+    function capitalizarTrasPuntuacion(texto) {
+      return texto.replace(/(^|[.!?]\s+|\n\s*)([a-záéíóúüñ])/g, (m, pre, letra) => pre + letra.toUpperCase());
+    }
+
+    function alternarDictadoVoz() {
+      const btn = document.getElementById('btn-dictado-voz');
+      const txt = document.getElementById('texto-dictado-voz');
+      const estado = document.getElementById('estado-dictado-voz');
+      const textarea = document.getElementById('narracion');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRec) {
+        alert('Su navegador no admite dictado por voz. Puede utilizar Google Chrome, Microsoft Edge o escribir/pegar el texto directamente.');
+        return;
+      }
+
+      if (dictandoVoz && reconocimientoVoz) {
+        dictandoVoz = false;
+        try { reconocimientoVoz.stop(); } catch (e) {}
+        return;
+      }
+
+      reconocimientoVoz = new SpeechRec();
+      reconocimientoVoz.lang = 'es-VE';
+      reconocimientoVoz.continuous = true;
+      reconocimientoVoz.interimResults = true;
+
+      let baseTexto = textarea.value;
+      if (baseTexto && !/[\s\n]$/.test(baseTexto)) baseTexto += ' ';
+
+      reconocimientoVoz.onstart = () => {
+        dictandoVoz = true;
+        if (txt) txt.textContent = 'Detener dictado';
+        if (btn) {
+          btn.classList.remove('btn-outline-primary');
+          btn.classList.add('btn-danger');
+        }
+        if (estado) {
+          estado.style.display = 'block';
+          estado.style.color = '#dc2626';
+          estado.innerHTML = '● Escuchando… hable con claridad. Puede decir <strong>"coma"</strong>, <strong>"punto"</strong>, <strong>"dos puntos"</strong> o <strong>"nuevo párrafo"</strong> para puntuar el texto.';
+        }
+      };
+
+      reconocimientoVoz.onresult = (event) => {
+        let finalSeg = '';
+        let interimSeg = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            const { texto, sinEspacioFinal } = procesarSegmentoDictado(transcript);
+            if (texto) {
+              finalSeg += texto + (sinEspacioFinal ? '' : ' ');
+            }
+          } else {
+            interimSeg += transcript;
+          }
+        }
+        if (finalSeg) {
+          // Si el segmento nuevo comienza con signo de puntuación, pegarlo sin espacio al final anterior
+          if (/^[.,;:?!]/.test(finalSeg)) {
+            baseTexto = baseTexto.replace(/[ \t]+$/, '');
+          }
+          baseTexto = capitalizarTrasPuntuacion(baseTexto + finalSeg);
+        }
+        const MAX = 20000;
+        textarea.value = (baseTexto + interimSeg).slice(0, MAX);
+        if (typeof actualizarContadorNarracion === 'function') {
+          actualizarContadorNarracion(textarea);
+        }
+      };
+
+      reconocimientoVoz.onerror = (event) => {
+        if (estado) {
+          estado.style.display = 'block';
+          estado.style.color = '#b45309';
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            estado.textContent = 'Permiso de micrófono denegado. Habilite el acceso al micrófono en su navegador e intente nuevamente.';
+          } else if (event.error === 'no-speech') {
+            estado.textContent = 'No se detectó voz. Hable cerca del micrófono e intente nuevamente.';
+          } else {
+            estado.textContent = 'El dictado por voz se interrumpió (' + event.error + '). Puede reanudar cuando lo desee.';
+          }
+        }
+      };
+
+      reconocimientoVoz.onend = () => {
+        dictandoVoz = false;
+        textarea.value = capitalizarTrasPuntuacion(baseTexto.replace(/[ \t]+$/, '')).slice(0, 20000);
+        if (typeof actualizarContadorNarracion === 'function') {
+          actualizarContadorNarracion(textarea);
+        }
+        if (txt) txt.textContent = 'Dictar por voz';
+        if (btn) {
+          btn.classList.remove('btn-danger');
+          btn.classList.add('btn-outline-primary');
+        }
+        if (estado && estado.textContent.startsWith('● Escuchando')) {
+          estado.style.display = 'none';
+        }
+      };
+
+      try {
+        reconocimientoVoz.start();
+      } catch (e) {
+        dictandoVoz = false;
+      }
+    }
+
+    /* ── Descarga de plantilla formal editable (Word .docx / LibreOffice .odt) vía POST para soportar hasta 20.000 caracteres ── */
+    function descargarPlantillaExposicion(formato) {
+      const actionUrl = formato === 'odt'
+        ? "{{ route('denuncias.plantilla.odt') }}"
+        : "{{ route('denuncias.plantilla.docx') }}";
+
+      const nombre = (typeof obtenerNombreCompletoCiudadano === 'function') ? obtenerNombreCompletoCiudadano().trim() : '';
+      const tDoc = document.getElementById('cit-tipo-doc')?.value || '';
+      const nDoc = document.getElementById('cit-nro-doc')?.value?.trim() || '';
+      const cedula = (tDoc && nDoc) ? `${tDoc}-${nDoc}` : '';
+      const dir = document.getElementById('cit-direccion')?.value?.trim() || '';
+      const codCel = document.getElementById('cit-telf-cel-cod')?.value || '';
+      const numCel = document.getElementById('cit-telf-cel-num')?.value?.trim() || '';
+      const telefono = (codCel && numCel) ? `${codCel}-${numCel}` : '';
+      const correo = document.getElementById('cit-correo')?.value?.trim() || '';
+      const narr = document.getElementById('narracion')?.value?.trim() || '';
+
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = actionUrl;
+      form.style.display = 'none';
+
+      const campos = {
+        _token: "{{ csrf_token() }}",
+        nombre,
+        cedula,
+        direccion: dir,
+        telefono,
+        correo,
+        narracion: narr,
+      };
+      Object.entries(campos).forEach(([k, v]) => {
+        if (v === '' && k !== '_token') return;
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = k;
+        input.value = v;
+        form.appendChild(input);
+      });
+
+      document.body.appendChild(form);
+      form.submit();
+      setTimeout(() => form.remove(), 1000);
+    }
   </script>
 </body>
 

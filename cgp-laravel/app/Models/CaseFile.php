@@ -118,6 +118,7 @@ class CaseFile extends Model
         'incident_lng',
         'data_confirmation_days',
         'data_confirmation_deadline',
+        'processing_started_at',
         'data_confirmed_at',
         'data_confirmation_identity_valid',
         'data_confirmation_evidences',
@@ -150,6 +151,7 @@ class CaseFile extends Model
         'incident_lng' => 'decimal:7',
         'data_confirmation_days' => 'integer',
         'data_confirmation_deadline' => 'date',
+        'processing_started_at' => 'datetime',
         'data_confirmed_at' => 'datetime',
         'data_confirmation_identity_valid' => 'boolean',
         'data_confirmation_evidences' => 'array',
@@ -216,6 +218,12 @@ class CaseFile extends Model
             ->orderByDesc('created_at');
     }
 
+    public function planillaVersiones()
+    {
+        return $this->hasMany(CasePlanillaVersion::class, 'case_file_id')
+            ->orderByDesc('version_number');
+    }
+
     /**
      * Registra una nueva denuncia/trámite ciudadano dentro de una transacción,
      * verificando duplicados recientes y guardando ciudadano, señalados, consulta y evidencias.
@@ -264,10 +272,10 @@ class CaseFile extends Model
             $esDenuncia = ($d['tipo_tramite'] ?? '') === 'denuncia';
             $otraInstVal = $esDenuncia ? ($d['otra_instancia'] ?? 'no') : 'no';
             $isOtraInstanciaSi = $esDenuncia && ($otraInstVal === 'si' || $otraInstVal === true || $otraInstVal === 1 || $otraInstVal === '1');
-            $isOtraInstanciaNoSe = $esDenuncia && ($otraInstVal === 'no_se');
 
+            // El lapso de 5 días hábiles improrrogables inicia cuando el trámite pasa a "En tramitación" (PROCESSING).
             $diasConfirmacion = 5;
-            $fechaLimiteConfirmacion = DacEstados::sumarDiasHabiles(now(), $diasConfirmacion)->toDateString();
+            $fechaLimiteConfirmacion = null;
 
             $lat = isset($d['ubicacion_lat']) && is_numeric($d['ubicacion_lat'])
                 ? (float) $d['ubicacion_lat']
@@ -287,7 +295,7 @@ class CaseFile extends Model
                 };
                 $anio = (int) now()->format('Y');
                 $yy = now()->format('y');
-                $seq = (int) (self::whereYear('created_at', $anio)->count()) + 1;
+                $seq = (int) (self::whereYear('created_at', $anio)->where('claim_type_id', $claimTypeId)->count()) + 1;
                 $codigoGenerado = sprintf('CMP-DAC-%s-01-%s-%03d', $letra, $yy, $seq);
                 $extraCode = ['case_number' => $codigoGenerado, 'tracking_code' => $codigoGenerado];
             }
@@ -305,7 +313,7 @@ class CaseFile extends Model
                 'data_confirmation_deadline' => $fechaLimiteConfirmacion,
                 'data_confirmed_at' => null,
                 'other_instance' => $isOtraInstanciaSi,
-                'other_instance_name' => $isOtraInstanciaSi ? ($d['cual_instancia'] ?? null) : ($isOtraInstanciaNoSe ? 'No sé' : null),
+                'other_instance_name' => $isOtraInstanciaSi ? ($d['cual_instancia'] ?? null) : null,
                 'is_popular_consultation' => $esConsulta,
                 'sworn_declaration' => true,
                 'declaration_date' => now(),
@@ -437,8 +445,9 @@ class CaseFile extends Model
 
         $deadline = $case->data_confirmation_deadline ? Carbon::parse($case->data_confirmation_deadline)->endOfDay() : null;
         $diasRestantes = $deadline ? DacEstados::diasHabilesRestantes($deadline) : 0;
-        $confirmacionVigente = ($deadline && now()->lte($deadline) && empty($case->data_confirmed_at) && in_array($case->estatus_codigo, ['RECEIVED', 'PROCESSING'], true));
-        $lapsoVencido = ($deadline && now()->gt($deadline) && empty($case->data_confirmed_at) && in_array($case->estatus_codigo, ['RECEIVED', 'PROCESSING'], true));
+        $esEnTramitacion = ($case->estatus_codigo === 'PROCESSING');
+        $confirmacionVigente = ($esEnTramitacion && $deadline && now()->lte($deadline) && empty($case->data_confirmed_at));
+        $lapsoVencido = ($esEnTramitacion && $deadline && now()->gt($deadline) && empty($case->data_confirmed_at));
 
         $evidenciasConfirmadasRaw = is_array($case->data_confirmation_evidences)
             ? $case->data_confirmation_evidences
@@ -515,6 +524,7 @@ class CaseFile extends Model
             'dias_restantes_confirmacion' => max(0, $diasRestantes),
             'confirmacion_vigente' => $confirmacionVigente,
             'lapso_vencido' => $lapsoVencido,
+            'bloqueado_por_lapso' => $confirmacionVigente,
             'confirmacion_completada' => ! empty($case->data_confirmed_at),
             'confirmacion_identidad_validada' => (bool) ($case->data_confirmation_identity_valid ?? false),
             'confirmacion_evidencias' => $evidenciasConfirmadas,
@@ -592,6 +602,19 @@ class CaseFile extends Model
                 return ['error' => "Un expediente en {$actual->name} no puede pasar a ese estatus."];
             }
 
+            // Bloqueo obligatorio durante los 5 días hábiles improrrogables de "En tramitación":
+            // no se permite avanzar a otro estatus hasta que venza el lapso o se confirme la comparecencia en sede.
+            if ($actual->code === 'PROCESSING' && $destino !== 'PROCESSING' && empty($e->data_confirmed_at)) {
+                $deadlineCheck = $e->data_confirmation_deadline
+                    ? Carbon::parse($e->data_confirmation_deadline)->endOfDay()
+                    : null;
+                if ($deadlineCheck && now()->lte($deadlineCheck)) {
+                    $restantes = DacEstados::diasHabilesRestantes($deadlineCheck);
+
+                    return ['error' => "El trámite se encuentra bloqueado durante el lapso de 5 días hábiles improrrogables de \"En tramitación\" (vence el {$deadlineCheck->format('d/m/Y')}, quedan {$restantes} día(s) hábil(es)). No puede avanzar de estatus hasta que transcurra dicho lapso o el ciudadano confirme sus datos y consigne las evidencias en sede."];
+                }
+            }
+
             // Regla del sistema: No se valora si falta documentación
             if ($destino === 'VALUATION' && ! $e->physical_docs_submitted && empty($d['documentacion_completa'])) {
                 return ['error' => 'No se valora si falta documentación. Confirme primero los datos y la consignación completa de los recaudos físicos.'];
@@ -603,6 +626,14 @@ class CaseFile extends Model
             }
 
             $cambios = ['status_id' => $nuevo->id];
+            if ($destino === 'PROCESSING' && $actual->code !== 'PROCESSING') {
+                // Al pasar a "En tramitación" arranca oficialmente el lapso de 5 días hábiles improrrogables.
+                $cambios['processing_started_at'] = $e->processing_started_at ?: now();
+                $cambios['data_confirmation_days'] = 5;
+                if (empty($e->data_confirmation_deadline) || empty($e->processing_started_at)) {
+                    $cambios['data_confirmation_deadline'] = DacEstados::sumarDiasHabiles(now(), 5)->toDateString();
+                }
+            }
             if (in_array($destino, ['PROCESSING', 'VALUATION', 'IN_REVIEW'], true) && ! $e->protocolized_at) {
                 $cambios += ['protocolized_at' => now(), 'received_by' => $user->id];
             }
@@ -892,6 +923,344 @@ class CaseFile extends Model
             'action_type' => $tipo,
             'payload' => json_encode(array_filter($payload, fn ($v) => $v !== null)),
         ]);
+    }
+
+    /**
+     * Genera la planilla PDF asegurando que siempre entre completa en 1 sola hoja carta.
+     */
+    public static function generarPlanillaUnaPagina(array $datos)
+    {
+        $narrativa = (string) ($datos['case']->narrative ?? '');
+        $extractoLen = min(mb_strlen($narrativa), 900);
+        $peso = $extractoLen + (max(0, count($datos['senalados']) - 3) * 140);
+
+        $dpi = match (true) {
+            $peso > 1100 => 116,
+            default => 104,
+        };
+
+        $margenMm = $peso > 1100 ? 9 : 10;
+        $narrFontPx = $peso > 700 ? 9.0 : 9.8;
+
+        for ($intento = 0; $intento < 10; $intento++) {
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.planilla', $datos + [
+                'margenMm' => $margenMm,
+                'narrFontPx' => $narrFontPx,
+            ])
+                ->setPaper('letter')
+                ->setOption('dpi', $dpi);
+
+            $dompdf = $pdf->getDomPDF();
+            $dompdf->render();
+
+            if ($dompdf->get_canvas()->get_page_count() <= 1) {
+                return $pdf;
+            }
+
+            $dpi += 10;
+            $margenMm = max(6, $margenMm - 1);
+            $narrFontPx = max(6.8, $narrFontPx - 0.4);
+        }
+
+        return $pdf;
+    }
+
+    /**
+     * Lista estructurada de los campos de la planilla con su valor actual y si están vacíos
+     * (solo los vacíos pueden ser completados desde el panel OAC).
+     */
+    public function estructuraCamposPlanilla(): array
+    {
+        $this->loadMissing(['citizen', 'respondents.respondentType']);
+        $c = $this->citizen;
+        $cd = is_array($c->contact_data) ? $c->contact_data : [];
+        $consulta = DB::table('popular_consultation')->where('case_file_id', $this->id)->first();
+
+        $mk = fn (string $key, string $label, mixed $val, string $type = 'text', ?array $options = null) => [
+            'key' => $key,
+            'label' => $label,
+            'value' => $val !== null ? trim((string) $val) : '',
+            'editable' => ($val === null || trim((string) $val) === ''),
+            'type' => $type,
+            'options' => $options,
+        ];
+
+        $ciudadano = [
+            $mk('citizen.birth_date', 'Fecha de nacimiento', $c->birth_date?->format('Y-m-d'), 'date'),
+            $mk('citizen.birth_place', 'Lugar de nacimiento', $cd['birth_place'] ?? ''),
+            $mk('citizen.marital_status', 'Estado civil', $cd['marital_status'] ?? '', 'select', ['Soltero(a)', 'Casado(a)', 'Divorciado(a)', 'Viudo(a)', 'Unión estable']),
+            $mk('citizen.education_level', 'Nivel educativo', $cd['education_level'] ?? '', 'select', ['Primaria', 'Secundaria', 'Técnico Superior', 'Universitario', 'Postgrado', 'Sin instrucción formal']),
+            $mk('citizen.profession', 'Profesión', $cd['profession'] ?? ''),
+            $mk('citizen.occupation', 'Ocupación', $cd['occupation'] ?? ''),
+            $mk('citizen.parish', 'Parroquia', $c->parish),
+            $mk('citizen.municipality', 'Municipio', $c->municipality),
+            $mk('citizen.city', 'Ciudad', $c->city),
+            $mk('citizen.home_phone', 'Teléfono habitación', $cd['home_phone'] ?? ''),
+            $mk('citizen.mobile_phone', 'Teléfono celular', $c->mobile_phone),
+            $mk('citizen.work_phone', 'Teléfono trabajo', $cd['work_phone'] ?? ''),
+        ];
+
+        $senaladosCampos = [];
+        $etiquetasAttr = [
+            'pn-tipo-doc' => 'Tipo doc. (V/E/P)',
+            'pn-nro-doc' => 'Documento de identidad del señalado',
+            'pn-nombres' => 'Apellidos y nombres del señalado',
+            'jp-tipo-doc' => 'Tipo doc. Juez de Paz',
+            'jp-nro-doc' => 'Cédula Juez de Paz',
+            'jp-nombres' => 'Apellidos y nombres Juez de Paz',
+            'pj-rif' => 'R.I.F. Persona Jurídica',
+            'pj-razon' => 'Razón social Persona Jurídica',
+            'oe-rif' => 'R.I.F. Órgano o Ente',
+            'oe-nombre' => 'Nombre del Órgano o Ente',
+            'cm-nombre' => 'Nombre de la Comuna',
+            'cm-situr' => 'Código SITUR Comuna',
+            'cc-nombre' => 'Nombre del Consejo Comunal',
+            'cc-situr' => 'Código SITUR Consejo Comunal',
+            'cc-rif' => 'R.I.F. Consejo Comunal',
+            'ot-tipo' => 'Tipo (Otro señalado)',
+            'ot-documento' => 'Cédula / R.I.F. (Otro)',
+            'ot-nombre' => 'Nombre o denominación (Otro)',
+        ];
+        $porTipo = [
+            'NATURAL_PERSON' => ['pn-tipo-doc', 'pn-nro-doc', 'pn-nombres'],
+            'JUSTICE_OF_PEACE' => ['jp-tipo-doc', 'jp-nro-doc', 'jp-nombres'],
+            'LEGAL_ENTITY' => ['pj-rif', 'pj-razon'],
+            'GOV_AGENCY' => ['oe-rif', 'oe-nombre'],
+            'COMMUNE' => ['cm-nombre', 'cm-situr'],
+            'COMMUNAL_COUNCIL' => ['cc-nombre', 'cc-situr', 'cc-rif'],
+            'OTHER' => ['ot-tipo', 'ot-documento', 'ot-nombre'],
+        ];
+
+        foreach ($this->respondents as $r) {
+            $attrs = is_array($r->attributes) ? $r->attributes : [];
+            $code = $r->respondentType?->code ?? 'OTHER';
+            $keys = $porTipo[$code] ?? ['ot-tipo', 'ot-documento', 'ot-nombre'];
+
+            $camposR = [
+                $mk("respondent.{$r->id}.location", 'Ubicación geográfica del señalado', $r->location),
+            ];
+            foreach ($keys as $k) {
+                $camposR[] = $mk(
+                    "respondent.{$r->id}.{$k}",
+                    $etiquetasAttr[$k] ?? $k,
+                    $attrs[$k] ?? '',
+                    str_ends_with($k, '-tipo-doc') ? 'select' : 'text',
+                    str_ends_with($k, '-tipo-doc') ? ['V', 'E', 'P'] : null
+                );
+            }
+
+            $senaladosCampos[] = [
+                'id' => $r->id,
+                'tipo_codigo' => $code,
+                'tipo_nombre' => $r->respondentType?->name ?? $code,
+                'campos' => $camposR,
+            ];
+        }
+
+        $proyectoCampos = [];
+        if ($consulta) {
+            $proyectoCampos = [
+                $mk('consulta.situr_code', 'Código SITUR del proyecto', $consulta->situr_code ?? ''),
+            ];
+        }
+
+        return [
+            'ciudadano' => $ciudadano,
+            'senalados' => $senaladosCampos,
+            'proyecto' => $proyectoCampos,
+        ];
+    }
+
+    /**
+     * Completa ÚNICAMENTE los campos vacíos de la planilla, archiva la planilla anterior (v1 si no existía)
+     * y genera una nueva versión predominante registrada en la bitácora.
+     *
+     * @return array{ok?: string, error?: string, version?: CasePlanillaVersion}
+     */
+    public function completarPlanillaYVersionar(array $input, StaffUser $user, ?string $observacion = null): array
+    {
+        return DB::transaction(function () use ($input, $user, $observacion) {
+            $e = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $e->loadMissing(['citizen', 'claimType', 'respondents.respondentType']);
+            $c = $e->citizen;
+            $cd = is_array($c->contact_data) ? $c->contact_data : [];
+
+            $estructura = $e->estructuraCamposPlanilla();
+            $camposCompletados = [];
+
+            // Asegurar que exista snapshot v1 (planilla original antes del primer llenado OAC)
+            $versionActualMax = (int) CasePlanillaVersion::where('case_file_id', $e->id)->max('version_number');
+            if ($versionActualMax === 0) {
+                $datosOrig = self::datosParaPlanilla($e->tracking_code);
+                $pdfOrig = self::generarPlanillaUnaPagina($datosOrig);
+                $rutaOrig = "planillas/{$e->id}/planilla-{$e->case_number}-v1.pdf";
+                Storage::put($rutaOrig, $pdfOrig->output());
+
+                CasePlanillaVersion::create([
+                    'case_file_id' => $e->id,
+                    'version_number' => 1,
+                    'es_vigente' => true,
+                    'pdf_path' => $rutaOrig,
+                    'pdf_name' => "planilla-{$e->case_number}-v1.pdf",
+                    'snapshot_datos' => self::construirSnapshotPlanilla($datosOrig),
+                    'campos_completados' => [],
+                    'observacion' => 'Planilla original registrada por el portal público.',
+                    'created_by' => null,
+                ]);
+                $versionActualMax = 1;
+            }
+
+            // 1. Ciudadano — solo aceptar campos que estén VACÍOS actualmente
+            $citUpdates = [];
+            $cdUpdates = $cd;
+            $cdModificado = false;
+            $mapCitDirect = ['birth_date', 'parish', 'municipality', 'city', 'mobile_phone'];
+            $mapCitCd = ['birth_place', 'marital_status', 'education_level', 'profession', 'occupation', 'home_phone', 'work_phone'];
+
+            foreach ($estructura['ciudadano'] as $campo) {
+                if (! $campo['editable']) {
+                    continue;
+                }
+                $subKey = substr($campo['key'], strlen('citizen.'));
+                $nuevoVal = trim((string) ($input['citizen'][$subKey] ?? ''));
+                if ($nuevoVal === '') {
+                    continue;
+                }
+                if (in_array($subKey, $mapCitDirect, true)) {
+                    $citUpdates[$subKey] = $nuevoVal;
+                    $camposCompletados[$campo['label']] = $nuevoVal;
+                } elseif (in_array($subKey, $mapCitCd, true)) {
+                    $cdUpdates[$subKey] = $nuevoVal;
+                    $cdModificado = true;
+                    $camposCompletados[$campo['label']] = $nuevoVal;
+                }
+            }
+            if ($cdModificado) {
+                $citUpdates['contact_data'] = $cdUpdates;
+            }
+            if (! empty($citUpdates)) {
+                $c->update($citUpdates);
+            }
+
+            // 2. Señalados — solo aceptar campos vacíos de cada señalado
+            foreach ($estructura['senalados'] as $grupoSen) {
+                $rId = $grupoSen['id'];
+                $resp = $e->respondents->firstWhere('id', $rId);
+                if (! $resp) {
+                    continue;
+                }
+                $attrs = is_array($resp->attributes) ? $resp->attributes : [];
+                $locNuevo = null;
+                $respMod = false;
+
+                foreach ($grupoSen['campos'] as $campo) {
+                    if (! $campo['editable']) {
+                        continue;
+                    }
+                    $prefix = "respondent.{$rId}.";
+                    $subKey = substr($campo['key'], strlen($prefix));
+                    $nuevoVal = trim((string) ($input['respondent'][$rId][$subKey] ?? ''));
+                    if ($nuevoVal === '') {
+                        continue;
+                    }
+                    if ($subKey === 'location') {
+                        $locNuevo = $nuevoVal;
+                        $respMod = true;
+                    } else {
+                        $attrs[$subKey] = $nuevoVal;
+                        $respMod = true;
+                    }
+                    $camposCompletados["Señalado ({$grupoSen['tipo_nombre']}): {$campo['label']}"] = $nuevoVal;
+                }
+
+                if ($respMod) {
+                    $updateResp = ['attributes' => $attrs];
+                    if ($locNuevo !== null) {
+                        $updateResp['location'] = $locNuevo;
+                    }
+                    $resp->update($updateResp);
+                }
+            }
+
+            // 3. Proyecto Consulta Popular
+            foreach ($estructura['proyecto'] as $campo) {
+                if (! $campo['editable']) {
+                    continue;
+                }
+                $subKey = substr($campo['key'], strlen('consulta.'));
+                $nuevoVal = trim((string) ($input['consulta'][$subKey] ?? ''));
+                if ($nuevoVal === '') {
+                    continue;
+                }
+                if ($subKey === 'situr_code') {
+                    DB::table('popular_consultation')
+                        ->where('case_file_id', $e->id)
+                        ->update(['situr_code' => $nuevoVal]);
+                    $camposCompletados[$campo['label']] = $nuevoVal;
+                }
+            }
+
+            if (empty($camposCompletados)) {
+                return ['error' => 'No se ingresó ningún dato nuevo en los campos vacíos disponibles. Los campos ya llenados por el ciudadano no pueden ser modificados.'];
+            }
+
+            // Generar nueva versión predominante de la planilla
+            $nuevaVersionNum = $versionActualMax + 1;
+            $datosNuevos = self::datosParaPlanilla($e->tracking_code);
+            $pdfNuevo = self::generarPlanillaUnaPagina($datosNuevos);
+            $rutaNueva = "planillas/{$e->id}/planilla-{$e->case_number}-v{$nuevaVersionNum}.pdf";
+            Storage::put($rutaNueva, $pdfNuevo->output());
+
+            CasePlanillaVersion::where('case_file_id', $e->id)->update(['es_vigente' => false]);
+
+            $version = CasePlanillaVersion::create([
+                'case_file_id' => $e->id,
+                'version_number' => $nuevaVersionNum,
+                'es_vigente' => true,
+                'pdf_path' => $rutaNueva,
+                'pdf_name' => "planilla-{$e->case_number}-v{$nuevaVersionNum}.pdf",
+                'snapshot_datos' => self::construirSnapshotPlanilla($datosNuevos),
+                'campos_completados' => $camposCompletados,
+                'observacion' => filled($observacion) ? trim($observacion) : 'Completado de campos vacíos por funcionario OAC.',
+                'created_by' => $user->id,
+            ]);
+
+            $resumenLista = collect($camposCompletados)
+                ->map(fn ($v, $k) => "{$k}: {$v}")
+                ->implode(' | ');
+
+            $e->registrarAccion($user->id, 'PLANILLA_UPDATE', [
+                'accion' => 'PLANILLA_COMPLETADA',
+                'version' => $nuevaVersionNum,
+                'campos' => $camposCompletados,
+                'nota' => "Planilla actualizada a v{$nuevaVersionNum} (campos vacíos completados): {$resumenLista}"
+                    .(filled($observacion) ? " — Observación: ".trim($observacion) : ''),
+            ]);
+
+            return [
+                'ok' => "Se generó la nueva planilla actualizada (v{$nuevaVersionNum}) y se registró en la bitácora de cambios. La planilla anterior (v{$versionActualMax}) quedó archivada para trazabilidad.",
+                'version' => $version,
+            ];
+        });
+    }
+
+    private static function construirSnapshotPlanilla(array $datos): array
+    {
+        return [
+            'case_number' => $datos['case']->case_number,
+            'ciudadano' => [
+                'nombre' => trim($datos['c']->first_name.' '.$datos['c']->last_name),
+                'doc' => $datos['docTipo'].'-'.$datos['c']->id_doc_number,
+                'birth_date' => $datos['c']->birth_date?->format('Y-m-d'),
+                'parish' => $datos['c']->parish,
+                'municipality' => $datos['c']->municipality,
+                'city' => $datos['c']->city,
+                'mobile_phone' => $datos['c']->mobile_phone,
+                'contact_data' => $datos['c']->contact_data ?? [],
+            ],
+            'senalados' => $datos['senalados'],
+            'consulta' => $datos['consulta'] ? (array) $datos['consulta'] : null,
+        ];
     }
 
     public static function estatusCatalogo()

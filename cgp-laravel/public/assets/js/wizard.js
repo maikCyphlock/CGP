@@ -1077,10 +1077,10 @@ function validarPaso(numeroPaso) {
             errores.push('Confirmar Correo');
             marcarError('cit-correo2', 'cit-correo2-err');
         }
-        // Teléfono celular (código de operadora + número)
+        // Teléfono celular (obligatorio: código de operadora + 7 dígitos)
         var telfCelCod = document.getElementById('cit-telf-cel-cod').value;
         var telfCelNum = document.getElementById('cit-telf-cel-num').value.trim();
-            if ((telfCelCod || telfCelNum) && (!telfCelCod || !/^\d{7}$/.test(telfCelNum))) {
+        if (!telfCelCod || !/^\d{7}$/.test(telfCelNum)) {
             errores.push('Teléfono Celular');
             marcarError('cit-telf-cel-num', 'cit-telf-cel-err');
             document.getElementById('cit-telf-cel-cod').classList.toggle('invalid', !telfCelCod);
@@ -2153,7 +2153,7 @@ function guardarEdicionEvidencia() {
  */
 function actualizarContadorNarracion(textarea) {
     var n = textarea.value.length;
-    var MAX = 3500;
+    var MAX = 20000;
     var contador = document.getElementById('narracion-contador');
     contador.textContent = n + ' / ' + MAX + ' caracteres';
     contador.className = 'contador-chars' + (n > MAX ? ' excedido' : n > MAX * 0.85 ? ' advertencia' : '');
@@ -2208,10 +2208,14 @@ function poblarResumen() {
 
     // Señalado: identificación principal de la primera tarjeta de la lista
 
-    // Narración (primeros 200 caracteres con elipsis)
+    // Narración (primeros 3000 caracteres con botón Mostrar más si excede)
     var narracion = document.getElementById('narracion').value.trim();
-    document.getElementById('res-hechos').textContent =
-        narracion.length > 200 ? narracion.substring(0, 200) + '...' : narracion || '—';
+    if (typeof window.renderTextoConMostrarMas === 'function') {
+        window.renderTextoConMostrarMas('res-hechos', narracion || '—', 3000);
+    } else {
+        document.getElementById('res-hechos').textContent =
+            narracion.length > 3000 ? narracion.substring(0, 3000) + '...' : narracion || '—';
+    }
 
     // Señalados (todos), ubicación y proyecto
     var lineas = obtenerLineasSenalados();
@@ -2243,8 +2247,6 @@ function poblarResumen() {
         if (otra) {
             if (otra.value === 'si') {
                 textoOtra = 'Sí — ' + (document.getElementById('cual-instancia').value.trim() || 'organismo no especificado');
-            } else if (otra.value === 'no_se') {
-                textoOtra = 'No sé';
             } else {
                 textoOtra = 'No';
             }
@@ -2394,7 +2396,7 @@ function nuevaSolicitud() {
     renderSecuenciaEvidencias();
 
     // Resetear contador de narración
-    document.getElementById('narracion-contador').textContent = '0 / 3500 caracteres';
+    document.getElementById('narracion-contador').textContent = '0 / 20000 caracteres';
     document.getElementById('narracion-contador').className = 'contador-chars';
 
     // Mostrar de nuevo el botón volver
