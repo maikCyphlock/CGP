@@ -772,4 +772,37 @@ class PanelAdminTest extends TestCase
         $this->assertTrue(\Illuminate\Support\Facades\Hash::check('admin', $u->password_hash));
         $this->assertTrue($u->accede('oac') && $u->accede('admin'));
     }
+
+    public function test_informes_tres_modulos_participacion_ciudadana(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+
+        $this->get('/admin/informes')
+            ->assertOk()
+            ->assertSee('Sistema Educativo')
+            ->assertSee('Organizaciones e Instancias del Poder Popular (O.I.P.P)')
+            ->assertSee('Administración Activa (A.A)');
+
+        $pdf = function (string $nombre) {
+            $ruta = tempnam(sys_get_temp_dir(), 'inf');
+            file_put_contents($ruta, "%PDF-1.4\n%informe\n");
+
+            return new \Illuminate\Http\UploadedFile($ruta, $nombre, 'application/pdf', null, true);
+        };
+
+        foreach (['escolar', 'gestion', 'activa'] as $idx => $seccion) {
+            $this->post('/admin/informes', [
+                'section' => $seccion,
+                'period' => 'mensual',
+                'year' => 2026,
+                'label' => "Informe-$seccion-$idx",
+                'pdf' => $pdf("inf-$seccion.pdf"),
+            ])->assertSessionHas('ok');
+        }
+
+        $this->get('/sistema-educativo')->assertOk()->assertSee('Sistema Educativo')->assertSee('Informe-escolar-0');
+        $this->get('/organizaciones-poder-popular')->assertOk()->assertSee('Organizaciones e Instancias del Poder Popular (O.I.P.P)')->assertSee('Informe-gestion-1');
+        $this->get('/administracion-activa')->assertOk()->assertSee('Administración Activa (A.A)')->assertSee('Informe-activa-2');
+    }
 }

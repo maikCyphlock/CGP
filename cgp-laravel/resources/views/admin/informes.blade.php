@@ -7,12 +7,13 @@
   $totalInformes = $items->count();
   $totalEscolar = $items->where('section', 'escolar')->count();
   $totalGestion = $items->where('section', 'gestion')->count();
+  $totalActiva = $items->where('section', 'activa')->count();
 @endphp
 
 <div class="module-band anim-enter">
   <div class="module-band-main">
     <div class="module-eyebrow"> Transparencia · Rendición de Cuentas</div>
-    <p class="module-band-desc">Informes oficiales publicados en las secciones de Contraloría Escolar y Gestión Comunitaria del portal institucional.</p>
+    <p class="module-band-desc">Informes oficiales publicados en las secciones de Sistema Educativo, Organizaciones e Instancias del Poder Popular (O.I.P.P) y Administración Activa (A.A) del portal institucional.</p>
   </div>
   <div class="module-band-side">
     <div class="module-metrics">
@@ -22,11 +23,15 @@
       </div>
       <div class="module-metric">
         <div class="module-metric-val is-blue"><span class="module-dot blue"></span>{{ $totalEscolar }}</div>
-        <div class="module-metric-lbl">C. Escolar</div>
+        <div class="module-metric-lbl">S. Educativo</div>
       </div>
       <div class="module-metric">
         <div class="module-metric-val is-success"><span class="module-dot success"></span>{{ $totalGestion }}</div>
-        <div class="module-metric-lbl">G. Comunitaria</div>
+        <div class="module-metric-lbl">O.I.P.P</div>
+      </div>
+      <div class="module-metric">
+        <div class="module-metric-val is-accent"><span class="module-dot accent"></span>{{ $totalActiva }}</div>
+        <div class="module-metric-lbl">A. Activa</div>
       </div>
     </div>
   </div>
@@ -108,8 +113,9 @@
     <div class="filter-toolbar">
       <div class="filter-pills">
         <button type="button" class="filter-pill active" data-filter-btn data-filter-group="section" data-filter-value="all">Todas <span class="pill-count">{{ $totalInformes }}</span></button>
-        <button type="button" class="filter-pill" data-filter-btn data-filter-group="section" data-filter-value="escolar">Contraloría Escolar <span class="pill-count">{{ $totalEscolar }}</span></button>
-        <button type="button" class="filter-pill" data-filter-btn data-filter-group="section" data-filter-value="gestion">Gestión Comunitaria <span class="pill-count">{{ $totalGestion }}</span></button>
+        <button type="button" class="filter-pill" data-filter-btn data-filter-group="section" data-filter-value="escolar">Sistema Educativo <span class="pill-count">{{ $totalEscolar }}</span></button>
+        <button type="button" class="filter-pill" data-filter-btn data-filter-group="section" data-filter-value="gestion">Organizaciones e Instancias del Poder Popular (O.I.P.P) <span class="pill-count">{{ $totalGestion }}</span></button>
+        <button type="button" class="filter-pill" data-filter-btn data-filter-group="section" data-filter-value="activa">Administración Activa (A.A) <span class="pill-count">{{ $totalActiva }}</span></button>
       </div>
 
       <div class="d-flex align-items-center gap-2 ms-auto">
@@ -132,9 +138,17 @@
               data-section="{{ $i->section }}"
               data-search="{{ $S[$i->section] }} {{ $P[$i->period] }} {{ $i->year }} {{ $i->label }}">
             <td class="ps-4 fw-bold text-primary-cgp">
+              @php
+                $icono = match ($i->section) {
+                    'escolar' => 'fa-school text-primary',
+                    'gestion' => 'fa-people-group text-success',
+                    'activa' => 'fa-building-columns text-danger',
+                    default => 'fa-file-pdf text-secondary',
+                };
+              @endphp
               <span class="d-inline-flex align-items-center gap-2">
-                <i class="fa-solid {{ $i->section === 'escolar' ? 'fa-school text-primary' : 'fa-people-group text-success' }}"></i>
-                {{ $S[$i->section] }}
+                <i class="fa-solid {{ $icono }}"></i>
+                {{ $S[$i->section] ?? $i->section }}
               </span>
             </td>
             <td><span class="badge bg-light">{{ $P[$i->period] }}</span></td>

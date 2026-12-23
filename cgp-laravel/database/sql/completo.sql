@@ -995,10 +995,10 @@ ALTER TABLE case_file ADD CONSTRAINT case_file_narrative_check CHECK (char_lengt
 ALTER TABLE cms_content ADD COLUMN IF NOT EXISTS image_path VARCHAR(100);
 
 -- 2026_10_11_000000_web_reports
--- Informes de Contraloría Escolar y Gestión Comunitaria. Los archivos viven en disco (storage/app/private/informes).
+-- Informes de Sistema Educativo, Organizaciones e Instancias del Poder Popular (O.I.P.P) y Administración Activa (A.A). Los archivos viven en disco (storage/app/private/informes).
 CREATE TABLE IF NOT EXISTS web_report (
     id BIGSERIAL PRIMARY KEY,
-    section VARCHAR(10) NOT NULL CHECK (section IN ('escolar', 'gestion')),
+    section VARCHAR(10) NOT NULL CHECK (section IN ('escolar', 'gestion', 'activa')),
     period VARCHAR(10) NOT NULL CHECK (period IN ('mensual', 'trimestral', 'semestral', 'anual')),
     year SMALLINT NOT NULL,
     label VARCHAR(60) NOT NULL,

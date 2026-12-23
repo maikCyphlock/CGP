@@ -55,8 +55,13 @@ Route::match(['get', 'post'], '/denuncias/plantilla-exposicion/odt', [DenunciaCo
 Route::post('/denuncias/{trackingCode}/confirmar-datos', [DenunciaController::class, 'confirmarDatos'])->middleware('throttle:10,1')->name('denuncias.confirmar-datos');
 Route::get('/denuncias/{trackingCode}/planilla', [DenunciaController::class, 'planilla'])->middleware('throttle:10,1')->name('denuncias.planilla');
 
-Route::get('/contraloria-escolar', fn () => view('contraloria_escolar', ['informes' => InformeController::publicos('escolar')]));
-Route::get('/gestion-comunitaria', fn () => view('gestion_comunitaria', ['informes' => InformeController::publicos('gestion')]));
+Route::get('/sistema-educativo', fn () => view('sistema_educativo', ['informes' => InformeController::publicos('escolar')]));
+Route::get('/organizaciones-poder-popular', fn () => view('organizaciones_poder_popular', ['informes' => InformeController::publicos('gestion')]));
+Route::get('/administracion-activa', fn () => view('administracion_activa', ['informes' => InformeController::publicos('activa')]));
+
+// Compatibilidad con rutas anteriores
+Route::get('/contraloria-escolar', fn () => view('sistema_educativo', ['informes' => InformeController::publicos('escolar')]));
+Route::get('/gestion-comunitaria', fn () => view('organizaciones_poder_popular', ['informes' => InformeController::publicos('gestion')]));
 
 // Archivos de informes publicados (PDF e imagen de vista previa).
 Route::get('/media/informes/{archivo}', function (string $archivo) {

@@ -11,7 +11,7 @@
   $accesos = array_values(array_filter([
     $u->puede('CMS', 'write') ? ['Nuevo contenido', 'Redacte una noticia o actualice misión, visión e historia.', route('admin.contenidos.create'), 'fa-pen-nib text-primary', false] : null,
     $u->puede('CMS') ? ['Noticias y contenido', 'Revise lo publicado, borradores o elimine entradas.', route('admin.contenidos.index'), 'fa-newspaper text-danger', false] : null,
-    $u->puede('CMS') ? ['Informes', 'Publique reportes de Contraloría Escolar y Gestión Comunitaria.', route('admin.informes.index'), 'fa-file-pdf text-primary', false] : null,
+    $u->puede('CMS') ? ['Informes', 'Publique reportes de Sistema Educativo, Organizaciones e Instancias del Poder Popular (O.I.P.P) y Administración Activa (A.A).', route('admin.informes.index'), 'fa-file-pdf text-primary', false] : null,
     $u->puede('CMS') ? ['Base Normativa', 'Suba y administre leyes, reglamentos y ordenanzas del portal.', route('admin.normativas.index'), 'fa-scale-balanced text-primary', false] : null,
     $u->puede('CMS') ? ['Organigrama', 'Edite cargos, nombres, fotografías y descripciones del portal.', route('admin.organigrama.index'), 'fa-sitemap text-primary', false] : null,
     $u->puede('STATS') ? ['Monitoreo', 'Sesiones, accesos denegados y bloqueos.', route('admin.monitoreo'), 'fa-chart-line text-success', false] : null,

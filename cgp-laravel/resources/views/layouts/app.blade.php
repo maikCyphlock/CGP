@@ -69,8 +69,9 @@
           <div class="dropdown-menu">
             <a href="{{ url('/#participacion') }}">Información General</a>
             <a href="{{ url('/denuncias') }}">Denuncias</a>
-            <a href="{{ url('/contraloria-escolar') }}">Contraloría Escolar</a>
-            <a href="{{ url('/gestion-comunitaria') }}">Gestión Comunitaria</a>
+            <a href="{{ url('/sistema-educativo') }}">Sistema Educativo</a>
+            <a href="{{ url('/organizaciones-poder-popular') }}">Organizaciones e Instancias del Poder Popular (O.I.P.P)</a>
+            <a href="{{ url('/administracion-activa') }}">Administración Activa (A.A)</a>
           </div>
         </div>
         <a href="mailto:municipiopaezcontraloria@gmail.com" class="webmail-btn">Mail</a>
@@ -129,8 +130,9 @@
             <li><a href="{{ url('/#participacion') }}">Participación Ciudadana</a></li>
             <li><a href="{{ url('/#redes') }}">Redes Sociales</a></li>
             <li><a href="{{ url('/denuncias') }}">Denuncias</a></li>
-            <li><a href="{{ url('/contraloria-escolar') }}">Contraloría Escolar</a></li>
-            <li><a href="{{ url('/gestion-comunitaria') }}">Gestión Comunitaria</a></li>
+            <li><a href="{{ url('/sistema-educativo') }}">Sistema Educativo</a></li>
+            <li><a href="{{ url('/organizaciones-poder-popular') }}">Organizaciones e Instancias del Poder Popular (O.I.P.P)</a></li>
+            <li><a href="{{ url('/administracion-activa') }}">Administración Activa (A.A)</a></li>
             <li><a href="https://www.cgr.gob.ve" target="_blank">CGR Venezuela ↗</a></li>
           </ul>
         </div>

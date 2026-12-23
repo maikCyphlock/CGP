@@ -7,10 +7,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-/** Informes (PDF + imagen de vista previa) de Contraloría Escolar y Gestión Comunitaria. */
+/** Informes (PDF + imagen de vista previa) de Sistema Educativo, Organizaciones e Instancias del Poder Popular (O.I.P.P) y Administración Activa (A.A). */
 class InformeController extends Controller
 {
-    public const SECCIONES = ['escolar' => 'Contraloría Escolar', 'gestion' => 'Gestión Comunitaria'];
+    public const SECCIONES = [
+        'escolar' => 'Sistema Educativo',
+        'gestion' => 'Organizaciones e Instancias del Poder Popular (O.I.P.P)',
+        'activa' => 'Administración Activa (A.A)',
+    ];
     public const PERIODOS = ['mensual' => 'Mensual', 'trimestral' => 'Trimestral', 'semestral' => 'Semestral', 'anual' => 'Anual'];
 
     public function index()

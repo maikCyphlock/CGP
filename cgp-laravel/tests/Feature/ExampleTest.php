@@ -20,5 +20,14 @@ class ExampleTest extends TestCase
 
         $response = $this->get('/contraloria-escolar');
         $response->assertStatus(200);
+
+        $response = $this->get('/sistema-educativo');
+        $response->assertStatus(200);
+
+        $response = $this->get('/organizaciones-poder-popular');
+        $response->assertStatus(200);
+
+        $response = $this->get('/administracion-activa');
+        $response->assertStatus(200);
     }
 }

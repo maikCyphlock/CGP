@@ -426,8 +426,8 @@
       </p>
 
       <div class="row g-4 mt-2">
-        <div class="col-md-4">
-          <div class="pc-card h-100">
+        <div class="col-md-6 col-lg-3">
+          <div class="pc-card h-100 d-flex flex-column">
             <span class="icon">
               <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1565c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
@@ -436,25 +436,25 @@
               </svg>
             </span>
             <h4>Denuncias Ciudadanas</h4>
-            <p>Reporte irregularidades en el manejo de fondos públicos municipales. Su denuncia es confidencial y contribuye a la transparencia de la gestión pública.</p>
+            <p class="flex-grow-1">Reporte irregularidades en el manejo de fondos públicos municipales. Su denuncia es confidencial y contribuye a la transparencia de la gestión pública.</p>
             <a href="{{ url('/denuncias') }}" class="ver-mas">Ver más</a>
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="pc-card h-100">
+        <div class="col-md-6 col-lg-3">
+          <div class="pc-card h-100 d-flex flex-column">
             <span class="icon">
               <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1565c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
               </svg>
             </span>
-            <h4>Contraloría va a la Escuela</h4>
-            <p>Programa educativo que promueve los valores de transparencia, legalidad y ética pública en instituciones educativas del Municipio Páez.</p>
-            <a href="{{ url('/contraloria-escolar') }}" class="ver-mas">Ver más</a>
+            <h4>Sistema Educativo</h4>
+            <p class="flex-grow-1">Programa educativo que promueve los valores de transparencia, legalidad y ética pública en instituciones educativas del Municipio Páez.</p>
+            <a href="{{ url('/sistema-educativo') }}" class="ver-mas">Ver más</a>
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="pc-card h-100">
+        <div class="col-md-6 col-lg-3">
+          <div class="pc-card h-100 d-flex flex-column">
             <span class="icon">
               <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1565c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -463,9 +463,27 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
             </span>
-            <h4>Gestión Comunitaria</h4>
-            <p>Acompañamiento a las unidades de gestión financiera de los consejos comunales en el correcto cumplimiento de sus obligaciones de control fiscal.</p>
-            <a href="{{ url('/gestion-comunitaria') }}" class="ver-mas">Ver más</a>
+            <h4>Organizaciones e Instancias del Poder Popular (O.I.P.P)</h4>
+            <p class="flex-grow-1">Acompañamiento a las unidades de gestión financiera de los consejos comunales y organizaciones del Poder Popular en sus obligaciones de control fiscal.</p>
+            <a href="{{ url('/organizaciones-poder-popular') }}" class="ver-mas">Ver más</a>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="pc-card h-100 d-flex flex-column">
+            <span class="icon">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1565c0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 21h18" />
+                <path d="M5 21V7l7-4 7 4v14" />
+                <path d="M9 21v-4h6v4" />
+                <path d="M9 10h1" />
+                <path d="M14 10h1" />
+                <path d="M9 14h1" />
+                <path d="M14 14h1" />
+              </svg>
+            </span>
+            <h4>Administración Activa (A.A)</h4>
+            <p class="flex-grow-1">Actividades formativas y jornadas de actualización de Declaraciones Juradas de Patrimonio (SISROE) dirigidas a los organismos y entes públicos del Municipio Páez.</p>
+            <a href="{{ url('/administracion-activa') }}" class="ver-mas">Ver más</a>
           </div>
         </div>
       </div>

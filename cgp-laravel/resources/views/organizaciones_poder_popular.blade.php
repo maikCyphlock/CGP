@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Contraloría va a la Escuela – Contraloría del Municipio Páez')
+@section('title', 'Organizaciones e Instancias del Poder Popular (O.I.P.P) – Contraloría del Municipio Páez')
 
 @push('fonts')
   <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700;900&family=Montserrat:wght@400;500;600;700;800&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -9,16 +9,8 @@
 @push('styles')
   <link rel="stylesheet" href="{{ asset('assets/css/contraloriaescolar.css') }}">
   <style>
-    :root {
-      --clr-primary:   #1a3a6b; 
-      --clr-secondary: #0f2340; 
-      --clr-accent:    #2563eb;
-      --clr-bg-light:  #f4f7f9;
-    }
-
-
     /* =========================================
-       HEADER EXACTO A APARTADODEORGANIGRAMA.HTML
+       HEADER EXACTO A LOS OTROS APARTADOS
        ========================================= */
 
     #header {
@@ -192,53 +184,142 @@
       }
     }
 
+
+    .comm-hero .hero-desc { color: rgba(255,255,255,0.8); }
+
+    .faq-answer,
+    .faq-answer li,
+    .hero-desc {
+      text-align: justify !important;
+      text-justify: inter-word;
+    }
+
+    .hero-title,
+    .faq-section-title h2,
+    .faq-section-title p {
+      text-align: center !important;
+    }
+
+    /* Este apartado no usa el menú hamburguesa */
+    #menu-toggle { display: none !important; }
+    :root {
+      --clr-primary:   #1a3a6b; 
+      --clr-secondary: #0f2340; 
+      --clr-accent:    #2563eb;
+      --clr-bg-light:  #f4f7f9;
+    }
+
     /* =========================================
        ESTILOS DEL RESTO DE LA PÁGINA
        ========================================= */
 
     .comm-hero {
       background: linear-gradient(135deg, rgba(15,35,64,.94), rgba(26,58,107,.92)), url('{{ asset('assets/img/portadahero.jpg') }}') center/cover no-repeat;
-      padding: 150px 20px 40px 20px;
+      padding: 05px 20px 10px 20px;
+      padding: 80px 20px 38px;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
+      align-items: center;
       justify-content: center;
       color: white;
-      text-align: left;
+      text-align: center;
       position: relative;
       overflow: hidden;
       width: 100%;
     }
+    .comm-hero::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; width: 100%; height: 4px;
+      background: linear-gradient(90deg, var(--clr-primary), var(--clr-accent), #1d4ed8);
+    }
+
+    .comm-hero .hero-content {
+      position: relative;
+      z-index: 2;
+      width: min(100%, 900px);
+      max-width: 900px;
+      margin: 0 auto;
+    }
 
     .hero-content {
       max-width: 900px;
-      margin: 0;
+      margin: 0 auto;
       width: 100%;
+    }
+
+    .comm-hero .hero-title {
+      width: 100%;
+      margin: 0 0 12px;
+      line-height: 1.18;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     .hero-title {
       font-family: 'Merriweather', serif; 
-      font-weight: 900;
+      font-weight: 700;
       font-size: clamp(1.3rem, 3.2vw, 2.1rem);
       margin-bottom: 12px;
       line-height: 1.25;
-      text-align: left;
+      text-align: center;
       word-break: break-word;
+    }
+
+    .comm-hero .hero-desc {
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      line-height: 1.55;
     }
 
     .hero-desc {
       max-width: 100%;
-      margin: 0;
+      margin: 0 auto;
       font-size: clamp(0.85rem, 3vw, 1.05rem);
       opacity: 0.95;
       line-height: 1.5;
       animation: fadeInUp 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      text-align: justify !important;
+      text-align: justify;
     }
 
     @keyframes fadeInUp {
       from { opacity: 0; transform: translateY(20px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      .comm-hero {
+        padding: 52px 18px 30px !important;
+        min-height: 300px;
+        align-items: center !important;
+      }
+      .comm-hero .hero-content {
+        width: 100% !important;
+      }
+      .comm-hero .hero-title {
+        font-size: clamp(1.55rem, 8vw, 2.15rem) !important;
+        line-height: 1.12 !important;
+        text-align: center !important;
+      }
+      .comm-hero .hero-desc {
+        font-size: 0.88rem !important;
+        line-height: 1.5 !important;
+        text-align: justify !important;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .comm-hero {
+        padding: 44px 15px 27px !important;
+        min-height: 275px;
+      }
+      .comm-hero .hero-title {
+        font-size: 1.55rem !important;
+      }
+      .comm-hero .hero-desc {
+        font-size: 0.82rem !important;
+      }
     }
 
     .main-container {
@@ -264,10 +345,9 @@
       }
     }
 
-    /* ---------- TARJETAS: BORDE Y TÍTULO A LA IZQUIERDA, PÁRRAFO JUSTIFICADO ---------- */
     .feature-card {
       background: #fff;
-      padding: 22px 18px 22px 22px;
+      padding: 22px 18px;
       border-radius: 14px;
       box-shadow: 0 6px 20px rgba(15, 35, 64, 0.04);
       border: 1px solid rgba(26, 58, 107, 0.08);
@@ -288,11 +368,7 @@
     .feature-card::before {
       content: '';
       position: absolute;
-      top: 0; 
-      left: 0; 
-      right: auto;
-      width: 4px; 
-      height: 100%;
+      top: 0; left: 0; width: 4px; height: 100%;
       background: var(--clr-primary);
       transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s ease;
     }
@@ -313,7 +389,7 @@
       font-size: 1rem;
       color: var(--clr-secondary);
       margin: 0 0 8px 0;
-      text-align: left !important;
+      text-align: justify;
       transition: color 0.3s ease;
     }
 
@@ -325,9 +401,8 @@
       margin: 0;
       font-size: 0.85rem;
       color: #555;
-      line-height: 1.5 !important;
-      text-align: justify !important;
-      text-justify: inter-word;
+      line-height: 1.45;
+      text-align: justify;
       font-weight: 500;
     }
 
@@ -536,150 +611,6 @@
       animation: fadeInUp 0.3s ease;
     }
 
-
-    .comm-hero .hero-desc { color: rgba(255,255,255,0.8); }
-
-    /* Este apartado no usa el menú hamburguesa */
-    #menu-toggle { display: none !important; }
-
-    .faq-answer,
-    .faq-answer li,
-    .hero-desc {
-      text-align: justify !important;
-      text-justify: inter-word;
-    }
-
-    .hero-title,
-    .faq-section-title h2,
-    .faq-section-title p {
-      text-align: center !important;
-    }
-
-    .comm-hero {
-      position: relative !important;
-      width: 100% !important;
-      box-sizing: border-box !important;
-      overflow: hidden !important;
-      align-items: center !important;
-      justify-content: center !important;
-      padding: 80px 20px 38px !important;
-    }
-
-    .comm-hero .hero-content {
-      position: relative !important;
-      z-index: 2 !important;
-      width: min(100%, 900px) !important;
-      max-width: 900px !important;
-      margin: 0 auto !important;
-    }
-
-    .comm-hero .hero-title {
-      width: 100% !important;
-      margin: 0 0 12px !important;
-      line-height: 1.18 !important;
-      word-break: normal !important;
-      overflow-wrap: break-word !important;
-    }
-
-    .comm-hero .hero-desc {
-      width: 100% !important;
-      max-width: 900px !important;
-      margin: 0 auto !important;
-      line-height: 1.55 !important;
-    }
-
-    .main-container {
-      width: min(100%, 1000px) !important;
-      box-sizing: border-box !important;
-    }
-
-    @media (max-width: 768px) {
-      .comm-hero {
-        padding: 52px 18px 30px !important;
-        min-height: 300px;
-        align-items: center !important;
-      }
-
-      .comm-hero .hero-content {
-        width: 100% !important;
-      }
-
-      .comm-hero .hero-title {
-        font-size: clamp(1.55rem, 8vw, 2.15rem) !important;
-        line-height: 1.12 !important;
-        text-align: center !important;
-      }
-
-      .comm-hero .hero-desc {
-        font-size: 0.88rem !important;
-        line-height: 1.5 !important;
-        text-align: justify !important;
-      }
-
-      .main-container {
-        margin: 20px auto !important;
-        padding: 0 14px !important;
-      }
-
-      .features-grid {
-        grid-template-columns: 1fr !important;
-        gap: 14px !important;
-      }
-
-      .feature-card {
-        padding: 19px 16px 19px 20px !important;
-      }
-
-      .feature-card h4 {
-        text-align: left !important;
-      }
-
-      .feature-card p {
-        font-size: 0.83rem !important;
-        line-height: 1.48 !important;
-        text-align: justify !important;
-      }
-
-      .faq-section-title {
-        margin-top: 30px !important;
-        margin-bottom: 20px !important;
-      }
-
-      .faq-section-title h2 {
-        font-size: 1.25rem !important;
-      }
-
-      .faq-section-title p {
-        font-size: 0.82rem !important;
-        line-height: 1.45 !important;
-        text-align: center !important;
-      }
-
-      .faq-question {
-        text-align: justify !important;
-      }
-
-      .faq-answer,
-      .faq-answer li {
-        text-align: justify !important;
-      }
-    }
-
-    @media (max-width: 420px) {
-      .comm-hero {
-        padding: 44px 15px 27px !important;
-        min-height: 275px;
-      }
-
-      .comm-hero .hero-title {
-        font-size: 1.55rem !important;
-      }
-
-      .comm-hero .hero-desc {
-        font-size: 0.82rem !important;
-      }
-    }
-
     /* Períodos de informes en una sola línea */
     .period-tabs {
       display: grid !important;
@@ -731,7 +662,6 @@
         font-size: 0.68rem !important;
       }
     }
-
   </style>
 @endpush
 
@@ -742,8 +672,8 @@
 @section('content')
 <section class="comm-hero">
   <div class="hero-content">
-    <h1 class="hero-title">La Contraloría va a la Escuela</h1>
-    <p class="hero-desc">Fomentando la cultura del control fiscal, los valores éticos y la participación activa de los estudiantes en la vigilancia de las instituciones educativas del Municipio Páez.</p>
+    <h1 class="hero-title">Organizaciones e Instancias del Poder Popular (O.I.P.P)</h1>
+    <p class="hero-desc">Acompañamiento integral, transparente y preventivo a las unidades de gestión financiera de los consejos comunales, comunas y demás organizaciones e instancias del Poder Popular en el municipio.</p>
   </div>
 </section>
 
@@ -751,22 +681,22 @@
   
   <div class="features-grid">
     <div class="feature-card">
-      <h4>Formación Ciudadana</h4>
-      <p>Capacitación y talleres dirigidos a niños y jóvenes sobre la importancia de la honestidad, la ética y el cuidado de los bienes públicos.</p>
+      <h4>Transparencia Financiera</h4>
+      <p>Garantizamos el blindaje normativo y la correcta administración de los recursos asignados al Poder Popular.</p>
     </div>
     <div class="feature-card">
-      <h4>Elección del Contralor Escolar</h4>
-      <p>Procesos democráticos escolares para la elección del Contralor o Contralora Escolar y su equipo de trabajo de veeduría.</p>
+      <h4>Asesoría Directa</h4>
+      <p>Mesas de trabajo formativas y orientación permanente a voceros y comités de contraloría social.</p>
     </div>
     <div class="feature-card">
-      <h4>Control Preventivo Escolar</h4>
-      <p>Acompañamiento a la comunidad educativa en la supervisión de comedores escolares, infraestructura y recursos asignados.</p>
+      <h4>Control Preventivo</h4>
+      <p>Verificación oportuna de libros contables, facturación legal y soportes de ejecución de proyectos comunitarios.</p>
     </div>
   </div>
 
   <div class="faq-section-title" style="margin-top: 40px;">
-    <h2>Informes de Contraloría Escolar</h2>
-    <p>Consulte los reportes de actividades, talleres y veedurías en las escuelas</p>
+    <h2>Informes de Organizaciones e Instancias del Poder Popular (O.I.P.P)</h2>
+    <p>Consulte los reportes financieros y de control preventivo</p>
   </div>
 
   <section class="period-tabs-section" style="margin-bottom: 20px;">
@@ -829,7 +759,7 @@
             </tr>
           </thead>
           <tbody id="reportsBody">
-            <!-- Filas inyectadas dinámicamente por JavaScript -->
+            <!-- Rows injected by JS -->
           </tbody>
         </table>
       </div>
@@ -843,7 +773,7 @@
 
   <div class="faq-section-title">
     <h2>Directrices y Preguntas Frecuentes</h2>
-    <p>Utilice el buscador en tiempo real para consultar dudas sobre el programa de Contraloría Escolar</p>
+    <p>Utilice el buscador en tiempo real para consultar normativas y deberes de las Organizaciones e Instancias del Poder Popular (O.I.P.P)</p>
   </div>
 
   <div class="search-box-container">
@@ -853,67 +783,67 @@
 
   <div class="faq-accordion" id="faqAccordion">
     
-    <div class="faq-item" data-keywords="que es programa contraloria escolar objetivos estudiantes colegio escuela">
+    <div class="faq-item" data-keywords="unidades de gestion financiera obligaciones control fiscal consejos comunales">
       <button class="faq-question">
-        ¿En qué consiste el programa "La Contraloría va a la Escuela"?
+        ¿Cuáles son las obligaciones de las unidades de gestión financiera ante el control fiscal?
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       <div class="faq-answer-wrapper">
         <div class="faq-answer">
-          Es una iniciativa pedagógica y preventiva orientada a capacitar a los estudiantes de educación primaria y media sobre el control fiscal, la transparencia, la rendición de cuentas y el buen uso de los bienes e instalaciones de sus instituciones educativas.
-        </div>
-      </div>
-    </div>
-
-    <div class="faq-item" data-keywords="funciones rol deberes contralor escolar veeduria estudiante electo">
-      <button class="faq-question">
-        ¿Cuáles son las funciones del Contralor Escolar?
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
-      </button>
-      <div class="faq-answer-wrapper">
-        <div class="faq-answer">
-          El Contralor Escolar electo actúa como veedor del cumplimiento de las metas pedagógicas y del mantenimiento del plantel. Sus funciones principales incluyen:
+          Las unidades de gestión financiera tienen la responsabilidad de administrar los recursos asignados con absoluta transparencia y apego a la normativa legal. Sus obligaciones principales incluyen:
           <ul>
-            <li>Observar la calidad y estado de los servicios del comedor o programa de alimentación escolar.</li>
-            <li>Promover el cuidado del mobiliario, áreas verdes, sanitarios y laboratorios de la escuela.</li>
-            <li>Presentar observaciones constructivas a la directiva del plantel y al equipo de la Contraloría Municipal.</li>
+            <li>Llevar al día los libros contables y de conciliación bancaria.</li>
+            <li>Garantizar que cada egreso esté debidamente respaldado por facturas legales y actas de asamblea.</li>
+            <li>Presentar informes periódicos de ejecución a la Asamblea de Ciudadanos y al órgano de control municipal.</li>
           </ul>
         </div>
       </div>
     </div>
 
-    <div class="faq-item" data-keywords="eleccion votacion postulacion requisitos contralor escolar proceso electoral">
+    <div class="faq-item" data-keywords="acompanamiento asesoria capacitacion financiero recursos proyectos">
       <button class="faq-question">
-        ¿Cómo se realiza la elección del Contralor Escolar?
+        ¿En qué consiste el acompañamiento técnico a los consejos comunales?
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       <div class="faq-answer-wrapper">
         <div class="faq-answer">
-          La elección se realiza mediante un proceso democrático y participativo dentro de la institución. Los estudiantes postulan sus propuestas, realizan campañas de concienciación y finalmente ejercen su derecho al voto formal organizado conjuntamente con los docentes y la Contraloría Municipal.
+          El acompañamiento técnico es un proceso formativo y de asesoría preventiva que brinda la Contraloría Municipal para orientar a los voceros financieros en la correcta estructuración de expedientes de gastos, conciliaciones bancarias y el cumplimiento de las normativas vigentes, evitando así posibles desviaciones o reparos administrativos.
         </div>
       </div>
     </div>
 
-    <div class="faq-item" data-keywords="pae alimento programa alimentacion escolar vigilancia comedor comprobacion">
+    <div class="faq-item" data-keywords="plazos informes rendicion cuentas trimestre fiscal ejecucion">
       <button class="faq-question">
-        ¿Cómo supervisa la Contraloría Escolar el Programa de Alimentación Escolar (PAE)?
+        ¿Cuáles son los plazos para la presentación de informes de ejecución financiera?
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       <div class="faq-answer-wrapper">
         <div class="faq-answer">
-          El Contralor Escolar y su equipo realizan un seguimiento preventivo respecto al estado higiénico del comedor, el cumplimiento de los menús servidos y la recepción adecuada de los insumos entregados al plantel, reportando irregularidades ante las autoridades correspondientes.
+          Los informes financieros y de rendición de cuentas deben consignarse dentro de los <strong>primeros quince (15) días continuos</strong> posteriores al cierre de cada trimestre fiscal, garantizando que la comunidad y el órgano de control posean trazabilidad en tiempo real sobre la inversión de los recursos.
         </div>
       </div>
     </div>
 
-    <div class="faq-item" data-keywords="solicitar talleres charlas capacitacion abordaje escuela plantel educativo direccion">
+    <div class="faq-item" data-keywords="como registrar comite contraloria social voceros consejo comunal">
       <button class="faq-question">
-        ¿Cómo solicitar un abordaje o taller de Contraloría Escolar en mi escuela?
+        ¿Cómo se articula la gestión financiera con el Comité de Contraloría Social?
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
       <div class="faq-answer-wrapper">
         <div class="faq-answer">
-          Los directivos, docentes o comités de padres pueden consignar una solicitud escrita dirigida a la Dirección de Atención al Ciudadano de la Contraloría Municipal o comunicarse a través de los canales institucionales para programar la jornada de capacitación y acompañamiento electoral escolar.
+          La unidad de gestión financiera trabaja de la mano con el Comité de Contraloría Social. Mientras la primera ejecuta y administra los fondos, el comité ejerce la vigilancia previa, coadyuvando en la revisión de soportes, facturas y garantizando que las obras y proyectos comunitarios se ejecuten conforme a lo planificado.
+        </div>
+      </div>
+    </div>
+
+    <div class="faq-item" data-keywords="donde solicitar asesoria tecnica capacitacion talleres comunales direccion contacto">
+      <button class="faq-question">
+        ¿Cómo solicitar una mesa de trabajo o asesoría financiera especializada?
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+      <div class="faq-answer-wrapper">
+        <div class="faq-answer">
+          Los voceros y la comunidad organizada pueden dirigir una solicitud formal a la Dirección de Atención al Ciudadano o acudir a la sede institucional ubicada en el Edificio Doña Cecilia, Casco Central de Acarigua, para coordinar talleres de formación y asistencia técnica directa en materia financiera.
         </div>
       </div>
     </div>
