@@ -45,7 +45,7 @@
   }
 
   $tieneErrorActuacion = $errors->hasAny(['estatus', 'referral_unit_id', 'referral_letter_url', 'desde'])
-    || ($errors->has('nota') && old('_seccion_activa') === 'seccion-historial');
+    || ($errors->hasAny(['nota', 'irregularity_type_id']) && old('_seccion_activa') === 'seccion-historial');
 
   $tieneErrorClasificacion = $errors->hasAny(['irregularity_type_id', 'analyst_notes']);
   $tieneErrorAsignacion    = $errors->hasAny(['funcionario_id', 'assigned_unit_id', 'assigned_position_id', 'assigned_user_id', 'assignment_notes']);
@@ -527,6 +527,22 @@
                   <div id="ayuda-accion-manual" class="form-text texto-ajustable">Asienta una actuación o nota cronológica conservando el estado actual del expediente.</div>
                   @error('estatus') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
+
+                @if ($puedeClasificar)
+                  <div class="col-12 col-md-6 min-w-0">
+                    <label class="form-label-sm" for="tipo_irregularidad">Tipo de irregularidad <span class="text-muted">(opcional)</span></label>
+                    <select name="irregularity_type_id" id="tipo_irregularidad" class="form-select form-select-sm @error('irregularity_type_id') is-invalid @enderror">
+                      <option value="">{{ $irregularidad ? 'Conservar: ' . $irregularidad : 'Sin clasificar' }}</option>
+                      @foreach ($irregularidades->where('id', '!=', $e->irregularity_type_id) as $i)
+                        <option value="{{ $i->id }}" @selected(old('irregularity_type_id') == $i->id)>{{ $i->name }}</option>
+                      @endforeach
+                    </select>
+                    @error('irregularity_type_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    @if ($irregularidades->isEmpty())
+                      <div class="form-text">Aún no hay tipos cargados. Agréguelos en Catálogos, Tipos de irregularidad.</div>
+                    @endif
+                  </div>
+                @endif
 
                 {{-- Bloque En valoración + Informe de Valoración --}}
                 <div id="bloque-valoracion" class="col-12 min-w-0" hidden>

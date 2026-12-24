@@ -343,6 +343,36 @@ class PanelAdminTest extends TestCase
         $this->get(route('oac.expedientes.show', $e))->assertOk()->assertSee('Irregularidad de prueba');
     }
 
+    public function test_tipificar_desde_actuaciones(): void
+    {
+        $e = $this->expediente();
+        $tipo = DB::table('irregularity_type')->insertGetId(['code' => 'T1', 'name' => 'Irregularidad de prueba']);
+        $otro = DB::table('irregularity_type')->insertGetId(['code' => 'T2', 'name' => 'Otra irregularidad']);
+
+        // Sin permiso CLASSIFY no aparece el campo ni se acepta el dato.
+        $this->actingAs($this->usuario([], ['CASES' => 'write']));
+        $this->get(route('oac.expedientes.show', $e))->assertOk()->assertDontSee('id="tipo_irregularidad"', false);
+        $this->actuar($e, ['desde' => 'RECEIVED', 'irregularity_type_id' => $tipo])->assertForbidden();
+
+        $this->actingAs($this->usuario());
+        $this->get(route('oac.expedientes.show', $e))->assertOk()->assertSee('id="tipo_irregularidad"', false);
+        $this->actuar($e, ['desde' => 'RECEIVED', 'irregularity_type_id' => 9999])->assertSessionHasErrors('irregularity_type_id');
+
+        // Con una constancia, sin cambiar el estatus.
+        $this->actuar($e, ['desde' => 'RECEIVED', 'irregularity_type_id' => $tipo])->assertSessionHas('ok');
+        $this->assertSame($tipo, $e->fresh()->irregularity_type_id);
+
+        // Vacío conserva la actual; un cambio de estatus rechazado no tipifica.
+        $this->actuar($e, ['desde' => 'RECEIVED', 'irregularity_type_id' => ''])->assertSessionHas('ok');
+        $this->actuar($e, ['desde' => 'RECEIVED', 'estatus' => 'DERIVED', 'irregularity_type_id' => $otro])->assertSessionHasErrors('estatus');
+        $this->assertSame($tipo, $e->fresh()->irregularity_type_id);
+
+        // Junto con el cierre: se guardan ambos.
+        $this->actuar($e, ['desde' => 'RECEIVED', 'estatus' => 'INVALIDATED', 'closure_reason' => 'Incompetencia', 'irregularity_type_id' => $otro])->assertSessionHas('ok');
+        $this->assertSame($otro, $e->fresh()->irregularity_type_id);
+        $this->assertSame(2, DB::table('case_action')->where('case_file_id', $e->id)->where('action_type', 'CLASSIFICATION')->count());
+    }
+
     public function test_usuarios_y_permisos_con_auditoria(): void
     {
         $admin = $this->usuario();

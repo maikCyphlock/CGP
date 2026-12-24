@@ -352,6 +352,7 @@ class ExpedienteController extends Controller
             'documentacion_completa' => 'nullable|boolean',
             'generar_informe_valoracion' => 'nullable|boolean',
             'informe_valoracion' => 'nullable|file|mimes:pdf,doc,docx|max:10240',
+            'irregularity_type_id' => ['nullable', 'integer', Rule::exists('irregularity_type', 'id')->where('active', true)],
             // Improcedente
             'closure_auto_number' => 'nullable|string|max:100',
             'closure_auto_date' => 'nullable|date',
@@ -372,8 +373,13 @@ class ExpedienteController extends Controller
             'estatus.in' => 'La acción seleccionada no es válida.',
             'informe_valoracion.mimes' => 'El Informe de Valoración debe ser un archivo PDF o Word.',
             'informe_valoracion.max' => 'El Informe de Valoración no puede superar 10 MB.',
+            'irregularity_type_id.*' => 'El tipo de irregularidad seleccionado no es válido.',
         ]);
         $user = $request->user();
+
+        if (! empty($d['irregularity_type_id']) && ! $user->puede('CLASSIFY', 'write')) {
+            abort(403);
+        }
 
         if (in_array($d['estatus'] ?? null, ['REMITTED', 'DERIVED', 'REFERRED'], true) && ! $user->puede('CLASSIFY', 'write')) {
             abort(403);

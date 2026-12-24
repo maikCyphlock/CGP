@@ -593,8 +593,14 @@ class CaseFile extends Model
                 return ['error' => "Otro usuario actualizó este expediente mientras usted lo revisaba (ahora está en {$actual->name}). Revise los cambios e intente de nuevo."];
             }
 
+            // Tipificación hecha desde Actuaciones: vacío = conservar la actual.
+            $tipo = $d['irregularity_type_id'] ?? null;
+            $tipificar = fn () => $tipo && (int) $tipo !== (int) $e->irregularity_type_id
+                && $e->clasificar(['irregularity_type_id' => $tipo, 'analyst_notes' => $e->analyst_notes], $user);
+
             $destino = $d['estatus'] ?? null;
             if (! $destino) {
+                $tipificar();
                 $e->registrarAccion($user->id, 'NOTE', ['nota' => $d['nota']]);
 
                 return ['ok' => 'Observación registrada.'];
@@ -712,6 +718,7 @@ class CaseFile extends Model
                 ];
             }
 
+            $tipificar(); // antes de cambiar el estatus: un expediente cerrado ya no se tipifica
             $e->update($cambios);
 
             if (in_array($destino, ['REMITTED', 'REFERRED', 'DERIVED'], true)) {
