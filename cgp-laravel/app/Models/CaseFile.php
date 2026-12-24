@@ -295,8 +295,9 @@ class CaseFile extends Model
                 };
                 $anio = (int) now()->format('Y');
                 $yy = now()->format('y');
-                $seq = (int) (self::whereYear('created_at', $anio)->where('claim_type_id', $claimTypeId)->count()) + 1;
-                $codigoGenerado = sprintf('CMP-DAC-%s-01-%s-%03d', $letra, $yy, $seq);
+                $tipoSeq = (int) (self::whereYear('created_at', $anio)->where('claim_type_id', $claimTypeId)->count()) + 1;
+                $globalSeq = (int) (self::whereYear('created_at', $anio)->count()) + 1;
+                $codigoGenerado = sprintf('CMP-DAC-%s-%02d-%s-%03d', $letra, $tipoSeq, $yy, $globalSeq);
                 $extraCode = ['case_number' => $codigoGenerado, 'tracking_code' => $codigoGenerado];
             }
 
@@ -381,7 +382,8 @@ class CaseFile extends Model
 
             $identidadValidada = (bool) ($d['identidad_validada'] ?? false);
             $evidencias = array_values(array_filter((array) ($d['evidencias'] ?? [])));
-            $otroTexto = trim((string) ($d['otro_texto'] ?? ''));
+            $tieneOtrosDocs = in_array('otros_docs', $evidencias, true);
+            $otroTexto = $tieneOtrosDocs ? trim((string) ($d['otro_texto'] ?? '')) : '';
 
             $e->update([
                 'data_confirmed_at' => now(),
@@ -976,28 +978,98 @@ class CaseFile extends Model
         $cd = is_array($c->contact_data) ? $c->contact_data : [];
         $consulta = DB::table('popular_consultation')->where('case_file_id', $this->id)->first();
 
-        $mk = fn (string $key, string $label, mixed $val, string $type = 'text', ?array $options = null) => [
+        $mk = fn (string $key, string $label, mixed $val, string $type = 'text', ?array $options = null, array $meta = []) => array_merge([
             'key' => $key,
             'label' => $label,
             'value' => $val !== null ? trim((string) $val) : '',
             'editable' => ($val === null || trim((string) $val) === ''),
             'type' => $type,
             'options' => $options,
+        ], $meta);
+
+        $profesiones = [];
+        try {
+            $profesiones = Profesion::nombresParaSelect();
+        } catch (\Throwable $th) {
+            $profesiones = [];
+        }
+
+        $geoRuta = resource_path('data/venezuela_geo.json');
+        $geoData = file_exists($geoRuta) ? (json_decode(file_get_contents($geoRuta), true) ?: []) : [];
+        $municipiosPortuguesa = array_keys($geoData['Portuguesa'] ?? []);
+        sort($municipiosPortuguesa);
+        $parroquiasPortuguesa = collect($geoData['Portuguesa'] ?? [])->flatten()->unique()->sort()->values()->all();
+
+        $ciudadesVenezuela = [
+            'Acarigua', 'Anaco', 'Araure', 'Barcelona', 'Barinas', 'Barquisimeto', 'Cabimas', 'Cagua',
+            'Calabozo', 'Caraballeda', 'Caracas', 'Carúpano', 'Catia La Mar', 'Ciudad Bolívar',
+            'Ciudad Guayana (Puerto Ordaz / San Félix)', 'Ciudad Ojeda', 'Coro', 'Cumaná',
+            'El Tigre', 'El Tocuyo', 'Guanare', 'Guarenas', 'Guatire', 'La Asunción', 'La Guaira',
+            'La Victoria', 'Los Teques', 'Maiquetía', 'Maracaibo', 'Maracay', 'Maturín', 'Mérida',
+            'Ocumare del Tuy', 'Porlamar', 'Puerto Cabello', 'Puerto La Cruz', 'Punto Fijo',
+            'San Carlos', 'San Cristóbal', 'San Felipe', 'San Fernando de Apure',
+            'San Juan de los Morros', 'Trujillo', 'Tucupita', 'Turmero', 'Upata', 'Valencia',
+            'Valera', 'Valle de la Pascua',
         ];
 
         $ciudadano = [
-            $mk('citizen.birth_date', 'Fecha de nacimiento', $c->birth_date?->format('Y-m-d'), 'date'),
-            $mk('citizen.birth_place', 'Lugar de nacimiento', $cd['birth_place'] ?? ''),
-            $mk('citizen.marital_status', 'Estado civil', $cd['marital_status'] ?? '', 'select', ['Soltero(a)', 'Casado(a)', 'Divorciado(a)', 'Viudo(a)', 'Unión estable']),
-            $mk('citizen.education_level', 'Nivel educativo', $cd['education_level'] ?? '', 'select', ['Primaria', 'Secundaria', 'Técnico Superior', 'Universitario', 'Postgrado', 'Sin instrucción formal']),
-            $mk('citizen.profession', 'Profesión', $cd['profession'] ?? ''),
-            $mk('citizen.occupation', 'Ocupación', $cd['occupation'] ?? ''),
-            $mk('citizen.parish', 'Parroquia', $c->parish),
-            $mk('citizen.municipality', 'Municipio', $c->municipality),
-            $mk('citizen.city', 'Ciudad', $c->city),
-            $mk('citizen.home_phone', 'Teléfono habitación', $cd['home_phone'] ?? ''),
-            $mk('citizen.mobile_phone', 'Teléfono celular', $c->mobile_phone),
-            $mk('citizen.work_phone', 'Teléfono trabajo', $cd['work_phone'] ?? ''),
+            $mk('citizen.birth_date', 'Fecha de nacimiento', $c->birth_date?->format('Y-m-d'), 'date', null, [
+                'max' => now()->subYears(18)->format('Y-m-d'),
+            ]),
+            $mk('citizen.birth_place', 'Lugar de nacimiento', $cd['birth_place'] ?? '', 'geo_birth_place'),
+            $mk('citizen.marital_status', 'Estado civil', $cd['marital_status'] ?? '', 'select_other', [
+                'Soltero(a)', 'Casado(a)', 'Divorciado(a)', 'Viudo(a)',
+            ], [
+                'other_value' => 'Otro',
+                'other_label' => 'Otro',
+                'other_placeholder' => 'Especifique estado civil...',
+            ]),
+            $mk('citizen.education_level', 'Nivel educativo', $cd['education_level'] ?? '', 'select', [
+                'Sin instrucción / Ninguno',
+                'Educación Inicial / Preescolar',
+                'Primaria',
+                'Secundaria / Bachillerato',
+                'Técnico Medio',
+                'Técnico Superior Universitario (TSU)',
+                'Universitario',
+                'Postgrado',
+                'Especialización',
+                'Maestría',
+                'Doctorado',
+                'Formación Profesional / Oficios',
+            ]),
+            $mk('citizen.profession', 'Profesión', $cd['profession'] ?? '', 'select_other', $profesiones, [
+                'other_value' => 'Otra',
+                'other_label' => 'Otra',
+                'other_placeholder' => 'Especifique su profesión...',
+            ]),
+            $mk('citizen.occupation', 'Ocupación', $cd['occupation'] ?? '', 'text', null, [
+                'placeholder' => 'Ej. Comerciante',
+            ]),
+            $mk('citizen.parish', 'Parroquia', $c->parish, 'select_other', $parroquiasPortuguesa, [
+                'other_value' => 'Otra',
+                'other_label' => 'Otra Parroquia',
+                'other_placeholder' => 'Especifique parroquia...',
+            ]),
+            $mk('citizen.municipality', 'Municipio', $c->municipality, 'select_other', $municipiosPortuguesa, [
+                'other_value' => 'Otro',
+                'other_label' => 'Otro Municipio',
+                'other_placeholder' => 'Especifique municipio...',
+            ]),
+            $mk('citizen.city', 'Ciudad', $c->city, 'select_other', $ciudadesVenezuela, [
+                'other_value' => 'Otra',
+                'other_label' => 'Otra Ciudad',
+                'other_placeholder' => 'Especifique su ciudad...',
+            ]),
+            $mk('citizen.home_phone', 'Teléfono habitación', $cd['home_phone'] ?? '', 'phone', [
+                '0255', '0257', '0212', '0241', '0251', '0273', '0261', '0243', '0274', '0276', '0281', '0286',
+            ]),
+            $mk('citizen.mobile_phone', 'Teléfono celular', $c->mobile_phone, 'phone', [
+                '0412', '0414', '0416', '0422', '0424', '0426',
+            ]),
+            $mk('citizen.work_phone', 'Teléfono trabajo', $cd['work_phone'] ?? '', 'phone', [
+                '0255', '0257', '0212', '0241', '0251', '0273', '0261', '0243', '3301',
+            ]),
         ];
 
         $senaladosCampos = [];
@@ -1229,7 +1301,7 @@ class CaseFile extends Model
                 ->map(fn ($v, $k) => "{$k}: {$v}")
                 ->implode(' | ');
 
-            $e->registrarAccion($user->id, 'PLANILLA_UPDATE', [
+            $e->registrarAccion($user->id, 'NOTE', [
                 'accion' => 'PLANILLA_COMPLETADA',
                 'version' => $nuevaVersionNum,
                 'campos' => $camposCompletados,
