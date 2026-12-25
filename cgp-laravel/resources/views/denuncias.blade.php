@@ -396,7 +396,7 @@
           </span>
           <div>
             <strong>Validación Presencial de Identidad y Evidencias:</strong>
-            El lapso de <strong>cinco (5) días hábiles improrrogables</strong> para acudir presencialmente a la sede de la Contraloría a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, de ser el caso) <strong>aplica a partir del momento en que su trámite pasa al estatus "En tramitación"</strong>. Durante ese lapso el proceso permanece bloqueado hasta que se confirme la comparecencia o concluya el plazo.
+            Una vez registrado su tramite en el sistema, tendra un lapso de <strong>cinco (5) días hábiles improrrogables</strong> para acudir presencialmente a la sede de la Contraloría a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, de ser el caso) <strong>aplica a partir del momento en que su trámite pasa al estatus "En tramitación"</strong>. Durante ese lapso el proceso permanece bloqueado hasta que se confirme la comparecencia o concluya el plazo.
           </div>
         </div>
         <div style="text-align: center; margin-bottom: 20px; display: flex; justify-content: center; gap: 15px; flex-wrap: wrap;">
@@ -1736,14 +1736,14 @@
             <!-- BANNER REGLA DE NEGOCIO: INFORMACIÓN QUE DEBE TENER EN CUENTA -->
             <div id="banner-lapso-confirmacion-exito" style="background:#f0f7ff; border:1px solid #bfdbfe; border-left:4px solid #1d4ed8; border-radius:8px; padding:16px 20px; margin-bottom:24px; text-align:justify;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                <strong style="color:#1e40af; font-size:0.96rem;">Información que debe tener en cuenta</strong>
+                <strong style="color:#1e40af; font-size:0.96rem;">Lapso de Anticipacion para Confirmacion de Datos</strong>
                 <span class="badge bg-primary" id="badge-lapso-dias" style="background-color:#1565c0 !important; font-size:0.82rem; padding:5px 10px;">5 Días Hábiles Improrrogables</span>
               </div>
               <p style="font-size:0.88rem; color:#1e3a8a; margin:0 0 8px 0; text-align:justify;">
-                Por el momento su solicitud se encuentra en estatus <strong>Recibido</strong>. Le recomendamos mantenerse atento a la evolución de su trámite en la sección <em>Consultar Estado de Trámite</em>, ya que una vez cambie a estatus <strong>"En tramitación"</strong> dispondrá de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> para acudir presencialmente a la sede de la <strong>Contraloría del Municipio Páez</strong> a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, si aplica). <span id="lapso-fecha-display" style="display:none;">—</span>
+                Por el momento su solicitud se encuentra en estatus <strong>Recibido</strong>. Le recomendamos mantenerse atento a la evolución de su trámite en la sección <strong>Estado de Trámite</strong>, ya que una vez cambie a estatus <strong>"En tramitación"</strong> dispondrá de <strong style="color:#dc2626;"><span id="lapso-dias-display">5</span> días hábiles improrrogables</strong> para acudir presencialmente a la sede de la <strong>Contraloría del Municipio Páez</strong> a validar su identidad y consignar sus evidencias físicas (incluida la Carta de Exposición de Motivos firmada y con huella, si aplica). <span id="lapso-fecha-display" style="display:none;">—</span>
               </p>
               <div style="font-size:0.82rem; color:#475569;">
-                Código de expediente: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Consulte el avance en la sección <em>Consultar Estado de Trámite</em> para saber cuándo pase a <strong>"En tramitación"</strong>.
+                Código de expediente: <code id="lapso-tracking-display" style="font-weight:bold; color:#1e40af; font-size:0.88rem;">—</code>. Consulte el avance en la sección <strong>Estado de Trámite</strong> para saber cuándo pase a <strong>"En tramitación"</strong>.
               </div>
             </div>
 

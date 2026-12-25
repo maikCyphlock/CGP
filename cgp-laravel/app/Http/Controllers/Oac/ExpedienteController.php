@@ -250,7 +250,11 @@ class ExpedienteController extends Controller
 
         $codigoExpedienteFisico = $expediente->case_number;
 
+        $geoRuta = resource_path('data/venezuela_geo.json');
+        $venezuelaGeo = file_exists($geoRuta) ? (json_decode(file_get_contents($geoRuta), true) ?: []) : [];
+
         return view('oac.expediente', [
+            'venezuelaGeo' => $venezuelaGeo,
             'e' => $expediente,
             'c' => $expediente->citizen,
             'actual' => $actual,

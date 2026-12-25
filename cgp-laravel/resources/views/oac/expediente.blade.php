@@ -1722,7 +1722,10 @@
               <div class="fw-bold small text-dark mb-2">1. Datos del Ciudadano (Solicitante)</div>
               <div class="row g-3">
                 @foreach ($estructuraPlanilla['ciudadano'] ?? [] as $campo)
-                  @php $subKey = substr($campo['key'], strlen('citizen.')); @endphp
+                  @php
+                    $subKey = substr($campo['key'], strlen('citizen.'));
+                    $oldVal = old("citizen.{$subKey}", '');
+                  @endphp
                   <div class="col-12 col-md-6 col-lg-4">
                     <label class="form-label-sm d-flex align-items-center gap-1">
                       <span>{{ $campo['label'] }}</span>
@@ -1734,15 +1737,58 @@
                     </label>
                     @if (!$campo['editable'])
                       <input type="text" class="form-control form-control-sm bg-white text-muted" value="{{ $campo['value'] }}" disabled readonly>
+                    @elseif ($campo['type'] === 'phone' && !empty($campo['options']))
+                      @php
+                        $telParts = explode('-', (string) $oldVal, 2);
+                        $oldCod = count($telParts) === 2 ? $telParts[0] : '';
+                        $oldNum = count($telParts) === 2 ? $telParts[1] : '';
+                      @endphp
+                      <div class="d-flex gap-1">
+                        <select class="form-select form-select-sm border-success planilla-tel-cod" style="max-width:95px; flex-shrink:0;" data-target="planilla_cit_{{ $subKey }}">
+                          <option value="">Cód.</option>
+                          @foreach ($campo['options'] as $codOpt)
+                            <option value="{{ $codOpt }}" @selected($oldCod === $codOpt)>{{ $codOpt }}</option>
+                          @endforeach
+                        </select>
+                        <input type="tel" class="form-control form-control-sm border-success planilla-tel-num" maxlength="7" inputmode="numeric" pattern="[0-9]*" placeholder="1234567" value="{{ $oldNum }}" data-target="planilla_cit_{{ $subKey }}">
+                      </div>
+                      <input type="hidden" name="citizen[{{ $subKey }}]" id="planilla_cit_{{ $subKey }}" value="{{ $oldVal }}">
+                    @elseif ($campo['type'] === 'select_other' && !empty($campo['options']))
+                      @php
+                        $otherVal = $campo['other_value'] ?? 'Otro';
+                        $otherLbl = $campo['other_label'] ?? $otherVal;
+                        $esOtroOld = $oldVal !== '' && !in_array($oldVal, $campo['options'], true);
+                      @endphp
+                      <select class="form-select form-select-sm border-success planilla-sel-other" data-target="planilla_cit_{{ $subKey }}" data-other-val="{{ $otherVal }}">
+                        <option value="">— Seleccione —</option>
+                        @foreach ($campo['options'] as $opt)
+                          <option value="{{ $opt }}" @selected($oldVal === $opt)>{{ $opt }}</option>
+                        @endforeach
+                        <option value="{{ $otherVal }}" @selected($esOtroOld)>{{ $otherLbl }}</option>
+                      </select>
+                      <input type="text" class="form-control form-control-sm border-success mt-1 planilla-other-input" placeholder="{{ $campo['other_placeholder'] ?? 'Especifique...' }}" maxlength="80" value="{{ $esOtroOld ? $oldVal : '' }}" data-target="planilla_cit_{{ $subKey }}" @if(!$esOtroOld) style="display:none;" @endif>
+                      <input type="hidden" name="citizen[{{ $subKey }}]" id="planilla_cit_{{ $subKey }}" value="{{ $oldVal }}">
+                    @elseif ($campo['type'] === 'geo_birth_place')
+                      <select id="planilla_nac_estado" class="form-select form-select-sm border-success mb-1">
+                        <option value="">-- Estado --</option>
+                        <option value="Extranjero">Extranjero (nacido en el exterior)</option>
+                      </select>
+                      <select id="planilla_nac_municipio" class="form-select form-select-sm border-success mb-1" disabled>
+                        <option value="">-- Municipio --</option>
+                      </select>
+                      <select id="planilla_nac_parroquia" class="form-select form-select-sm border-success" disabled>
+                        <option value="">-- Parroquia --</option>
+                      </select>
+                      <input type="hidden" name="citizen[{{ $subKey }}]" id="planilla_cit_{{ $subKey }}" value="{{ $oldVal }}">
                     @elseif ($campo['type'] === 'select' && !empty($campo['options']))
                       <select name="citizen[{{ $subKey }}]" class="form-select form-select-sm border-success">
-                        <option value="">— Completar —</option>
+                        <option value="">— Seleccione —</option>
                         @foreach ($campo['options'] as $opt)
-                          <option value="{{ $opt }}" @selected(old("citizen.{$subKey}") === $opt)>{{ $opt }}</option>
+                          <option value="{{ $opt }}" @selected($oldVal === $opt)>{{ $opt }}</option>
                         @endforeach
                       </select>
                     @else
-                      <input type="{{ $campo['type'] }}" name="citizen[{{ $subKey }}]" class="form-control form-control-sm border-success" value="{{ old("citizen.{$subKey}") }}" placeholder="Completar campo vacío…">
+                      <input type="{{ $campo['type'] }}" name="citizen[{{ $subKey }}]" class="form-control form-control-sm border-success" value="{{ $oldVal }}" @if(!empty($campo['max'])) max="{{ $campo['max'] }}" @endif placeholder="{{ $campo['placeholder'] ?? 'Completar campo vacío…' }}">
                     @endif
                   </div>
                 @endforeach
@@ -1954,7 +2000,10 @@
           <div class="mb-3">
             <label class="form-label-sm d-block mb-2">Evidencias consignadas</label>
             <div class="row g-2">
-              @php $evidenciasGuardadas = is_array($e->data_confirmation_evidences) ? $e->data_confirmation_evidences : []; @endphp
+              @php
+                $evidenciasGuardadas = is_array($e->data_confirmation_evidences) ? $e->data_confirmation_evidences : [];
+                $tieneOtrosDocs = in_array('otros_docs', $evidenciasGuardadas, true);
+              @endphp
               @foreach ($evidenciasLabels as $evKey => $evLabel)
                 <div class="col-12 col-sm-6">
                   <div class="form-check">
@@ -1966,9 +2015,9 @@
             </div>
           </div>
 
-          <div class="mb-2">
+          <div class="mb-2" id="bloque-conf-otro-texto" @if(!$tieneOtrosDocs) hidden @endif>
             <label class="form-label-sm" for="conf_otro_texto">Otro (especifique si consignó otro soporte)</label>
-            <textarea name="otro_texto" id="conf_otro_texto" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Escriba cualquier otro documento o recaudo consignado…">{{ $e->data_confirmation_other }}</textarea>
+            <textarea name="otro_texto" id="conf_otro_texto" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Escriba cualquier otro documento o recaudo consignado…" @disabled(!$tieneOtrosDocs)>{{ $e->data_confirmation_other }}</textarea>
           </div>
         </div>
         <div class="modal-footer">
@@ -2499,5 +2548,140 @@
       });
     } catch (e) {}
   });
+
+  // Confirmación de Datos en Sede: habilitar campo "Otro" solo si marca "Otros documentos"
+  (function () {
+    const chkOtrosDocs = document.getElementById('conf_ev_otros_docs');
+    const bloqueConfOtro = document.getElementById('bloque-conf-otro-texto');
+    const txtConfOtro = document.getElementById('conf_otro_texto');
+    if (!chkOtrosDocs || !bloqueConfOtro || !txtConfOtro) return;
+
+    const actualizarOtroConf = () => {
+      const activo = chkOtrosDocs.checked;
+      bloqueConfOtro.hidden = !activo;
+      txtConfOtro.disabled = !activo;
+      if (!activo) {
+        txtConfOtro.value = '';
+      }
+    };
+
+    chkOtrosDocs.addEventListener('change', actualizarOtroConf);
+    actualizarOtroConf();
+  })();
+
+  // Planilla Final: controles compuestos iguales al formulario público (teléfonos, select+otro, lugar de nacimiento)
+  (function () {
+    // 1. Teléfonos (select código + input 7 dígitos -> hidden "COD-NUM")
+    document.querySelectorAll('.planilla-tel-cod').forEach(sel => {
+      const targetId = sel.dataset.target;
+      const hidden = document.getElementById(targetId);
+      const numInp = document.querySelector(`.planilla-tel-num[data-target="${targetId}"]`);
+      if (!hidden || !numInp) return;
+
+      const syncTel = () => {
+        numInp.value = numInp.value.replace(/\D/g, '').slice(0, 7);
+        const cod = sel.value.trim();
+        const num = numInp.value.trim();
+        hidden.value = (cod && num) ? `${cod}-${num}` : '';
+      };
+
+      sel.addEventListener('change', syncTel);
+      numInp.addEventListener('input', syncTel);
+    });
+
+    // 2. Select + campo condicional "Otro / Otra"
+    document.querySelectorAll('.planilla-sel-other').forEach(sel => {
+      const targetId = sel.dataset.target;
+      const otherVal = sel.dataset.otherVal || 'Otro';
+      const hidden = document.getElementById(targetId);
+      const otherInp = document.querySelector(`.planilla-other-input[data-target="${targetId}"]`);
+      if (!hidden || !otherInp) return;
+
+      const syncSelOther = () => {
+        if (sel.value === otherVal) {
+          otherInp.style.display = 'block';
+          hidden.value = otherInp.value.trim();
+        } else {
+          otherInp.style.display = 'none';
+          otherInp.value = '';
+          hidden.value = sel.value;
+        }
+      };
+
+      sel.addEventListener('change', () => {
+        syncSelOther();
+        if (sel.value === otherVal) otherInp.focus();
+      });
+      otherInp.addEventListener('input', syncSelOther);
+    });
+
+    // 3. Lugar de nacimiento en cascada (Estado -> Municipio -> Parroquia)
+    const selEst = document.getElementById('planilla_nac_estado');
+    const selMun = document.getElementById('planilla_nac_municipio');
+    const selPar = document.getElementById('planilla_nac_parroquia');
+    const hiddenNac = document.getElementById('planilla_cit_birth_place');
+    const geo = @json($venezuelaGeo ?? []);
+
+    if (selEst && selMun && selPar && hiddenNac) {
+      Object.keys(geo).sort((a, b) => a.localeCompare(b, 'es')).forEach(est => {
+        const opt = document.createElement('option');
+        opt.value = est;
+        opt.textContent = est;
+        selEst.appendChild(opt);
+      });
+
+      selEst.addEventListener('change', () => {
+        const est = selEst.value;
+        selMun.innerHTML = '<option value="">-- Municipio --</option>';
+        selPar.innerHTML = '<option value="">-- Parroquia --</option>';
+        selMun.disabled = true;
+        selPar.disabled = true;
+        hiddenNac.value = '';
+
+        if (!est) return;
+        if (est === 'Extranjero') {
+          hiddenNac.value = 'Extranjero';
+          return;
+        }
+
+        Object.keys(geo[est] || {}).sort((a, b) => a.localeCompare(b, 'es')).forEach(mun => {
+          const opt = document.createElement('option');
+          opt.value = mun;
+          opt.textContent = mun;
+          selMun.appendChild(opt);
+        });
+        selMun.disabled = false;
+      });
+
+      selMun.addEventListener('change', () => {
+        const est = selEst.value;
+        const mun = selMun.value;
+        selPar.innerHTML = '<option value="">-- Parroquia --</option>';
+        selPar.disabled = true;
+        hiddenNac.value = mun ? `${mun}, ${est}` : '';
+
+        if (!est || !mun) return;
+        const parroquias = (geo[est] || {})[mun] || [];
+        parroquias.forEach(par => {
+          const opt = document.createElement('option');
+          opt.value = par;
+          opt.textContent = par;
+          selPar.appendChild(opt);
+        });
+        if (parroquias.length > 0) selPar.disabled = false;
+      });
+
+      selPar.addEventListener('change', () => {
+        const est = selEst.value;
+        const mun = selMun.value;
+        const par = selPar.value;
+        if (par && mun && est) {
+          hiddenNac.value = `${par}, ${mun}, ${est}`;
+        } else if (mun && est) {
+          hiddenNac.value = `${mun}, ${est}`;
+        }
+      });
+    }
+  })();
 </script>
 @endpush
