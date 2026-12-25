@@ -190,9 +190,10 @@ Route::middleware(['auth', 'modulo:admin'])->prefix('admin')->name('admin.')->gr
         Route::post('/contenidos/{id}', [ContenidoController::class, 'update'])->whereUuid('id')->name('contenidos.update');
         Route::post('/contenidos/{id}/eliminar', [ContenidoController::class, 'destroy'])->whereUuid('id')->name('contenidos.destroy');
         Route::post('/informes', [InformeController::class, 'store'])->name('informes.store');
+        Route::post('/informes/{id}', [InformeController::class, 'update'])->whereNumber('id')->name('informes.update');
+        Route::post('/informes/{id}/eliminar', [InformeController::class, 'destroy'])->whereNumber('id')->name('informes.destroy');
     });
     Route::get('/informes', [InformeController::class, 'index'])->middleware('permiso:CMS,read')->name('informes.index');
-    Route::post('/informes/{id}/eliminar', [InformeController::class, 'destroy'])->whereNumber('id')->middleware('permiso:CMS,delete')->name('informes.destroy');
 
     // Base Normativa
     Route::get('/base-normativa', [NormativaController::class, 'index'])->middleware('permiso:CMS,read')->name('normativas.index');

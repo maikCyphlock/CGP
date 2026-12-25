@@ -683,7 +683,7 @@
     /* Períodos de informes en una sola línea */
     .period-tabs {
       display: grid !important;
-      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
       align-items: center !important;
       justify-items: stretch !important;
       gap: 6px !important;
@@ -708,27 +708,27 @@
       }
 
       .period-tabs {
-        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-        gap: 5px !important;
+        grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+        gap: 4px !important;
       }
 
       .tab-btn {
         min-height: 34px !important;
-        padding: 8px 3px !important;
-        font-size: 0.72rem !important;
+        padding: 8px 2px !important;
+        font-size: 0.68rem !important;
         line-height: 1 !important;
       }
     }
 
     @media (max-width: 420px) {
       .period-tabs {
-        gap: 4px !important;
+        gap: 3px !important;
       }
 
       .tab-btn {
         min-height: 32px !important;
-        padding: 7px 2px !important;
-        font-size: 0.68rem !important;
+        padding: 7px 1px !important;
+        font-size: 0.62rem !important;
       }
     }
 
@@ -772,7 +772,8 @@
   <section class="period-tabs-section" style="margin-bottom: 20px;">
     <div class="container">
       <div class="period-tabs" role="tablist" aria-label="Período de informes">
-        <button class="tab-btn active" role="tab" aria-selected="true"  data-period="mensual">Mensual</button>
+        <button class="tab-btn active" role="tab" aria-selected="true"  data-period="todos">Todo</button>
+        <button class="tab-btn"        role="tab" aria-selected="false" data-period="mensual">Mensual</button>
         <button class="tab-btn"        role="tab" aria-selected="false" data-period="trimestral">Trimestral</button>
         <button class="tab-btn"        role="tab" aria-selected="false" data-period="semestral">Semestral</button>
         <button class="tab-btn"        role="tab" aria-selected="false" data-period="anual">Anual</button>
@@ -999,8 +1000,9 @@
 
   /* LÓGICA DE TABLAS, PESTAÑAS Y MODAL */
   const DATA = @json($informes);
+  const PERIOD_LABELS = { mensual: "Mensual", trimestral: "Trimestral", semestral: "Semestral", anual: "Anual" };
 
-  let currentPeriod  = "mensual";
+  let currentPeriod  = "todos";
   let currentPage    = 1;
   let entriesPerPage = 10;
   let tableSearchTerm = "";
@@ -1017,11 +1019,14 @@
   const modalCaption = document.getElementById("modalCaption");
 
   function renderTable() {
-    const all = DATA[currentPeriod] || [];
+    const all = currentPeriod === "todos"
+      ? Object.entries(DATA).flatMap(([p, rows]) => (rows || []).map(r => ({ ...r, _period: PERIOD_LABELS[p] || p })))
+          .sort((a, b) => b.year - a.year)
+      : (DATA[currentPeriod] || []);
     filteredRows = all.filter(r => {
       if (!tableSearchTerm) return true;
       const q = tableSearchTerm.toLowerCase();
-      return String(r.year).includes(q) || r.month.toLowerCase().includes(q);
+      return String(r.year).includes(q) || r.month.toLowerCase().includes(q) || (r._period && r._period.toLowerCase().includes(q));
     });
 
     const total = filteredRows.length;
@@ -1034,7 +1039,7 @@
     tbody.innerHTML = slice.map((r, i) => `
       <tr class="report-row" style="animation-delay:${i * 45}ms">
         <td class="col-year">${r.year}</td>
-        <td class="col-month">${r.month}</td>
+        <td class="col-month">${r.month}${r._period ? ` <span style="opacity:.65; font-size:.82em;">(${r._period})</span>` : ""}</td>
         <td class="col-actions">
           <button class="btn-action btn-pdf" onclick="downloadPDF(${start + i})" title="Descargar PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>

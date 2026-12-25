@@ -794,15 +794,115 @@ class PanelAdminTest extends TestCase
         foreach (['escolar', 'gestion', 'activa'] as $idx => $seccion) {
             $this->post('/admin/informes', [
                 'section' => $seccion,
-                'period' => 'mensual',
+                'period' => $idx === 2 ? 'semestral' : 'mensual',
                 'year' => 2026,
                 'label' => "Informe-$seccion-$idx",
                 'pdf' => $pdf("inf-$seccion.pdf"),
             ])->assertSessionHas('ok');
         }
 
-        $this->get('/sistema-educativo')->assertOk()->assertSee('Sistema Educativo')->assertSee('Informe-escolar-0');
-        $this->get('/organizaciones-poder-popular')->assertOk()->assertSee('Organizaciones e Instancias del Poder Popular (O.I.P.P)')->assertSee('Informe-gestion-1');
-        $this->get('/administracion-activa')->assertOk()->assertSee('Administración Activa (A.A)')->assertSee('Informe-activa-2');
+        $this->get('/sistema-educativo')->assertOk()->assertSee('Sistema Educativo')->assertSee('data-period="todos"', false)->assertSee('Informe-escolar-0');
+        $this->get('/organizaciones-poder-popular')->assertOk()->assertSee('Organizaciones e Instancias del Poder Popular (O.I.P.P)')->assertSee('data-period="todos"', false)->assertSee('Informe-gestion-1');
+        $this->get('/administracion-activa')->assertOk()->assertSee('Administración Activa (A.A)')->assertSee('data-period="todos"', false)->assertSee('Informe-activa-2');
+    }
+
+    public function test_crud_completo_informes_en_panel_web(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake();
+
+        $pdf = function (string $nombre) {
+            $ruta = tempnam(sys_get_temp_dir(), 'inf');
+            file_put_contents($ruta, "%PDF-1.4\n%$nombre\n");
+
+            return new \Illuminate\Http\UploadedFile($ruta, $nombre, 'application/pdf', null, true);
+        };
+
+        $img = function (string $nombre) {
+            $ruta = tempnam(sys_get_temp_dir(), 'img');
+            file_put_contents($ruta, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+
+            return new \Illuminate\Http\UploadedFile($ruta, $nombre, 'image/png', null, true);
+        };
+
+        // Solo lectura no puede crear, editar ni eliminar.
+        $this->actingAs($this->usuario([], ['CMS' => 'read']));
+        $this->post('/admin/informes', [
+            'section' => 'escolar',
+            'period' => 'mensual',
+            'year' => 2026,
+            'label' => 'Bloqueado',
+            'pdf' => $pdf('no.pdf'),
+        ])->assertForbidden();
+
+        // Con permiso de escritura crea y edita, pero no elimina.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+
+        $this->post('/admin/informes', [
+            'section' => 'escolar',
+            'period' => 'mensual',
+            'year' => 2026,
+            'label' => 'Enero Inicial',
+            'pdf' => $pdf('v1.pdf'),
+            'imagen' => $img('portada1.png'),
+        ])->assertSessionHas('ok');
+
+        $creado = DB::table('web_report')->where('label', 'Enero Inicial')->first();
+        $this->assertNotNull($creado);
+        $this->assertNotNull($creado->image_path);
+        $pdfOriginal = $creado->pdf_path;
+
+        $this->get('/admin/informes')
+            ->assertOk()
+            ->assertSee('data-edit-informe', false)
+            ->assertSee('data-confirm-delete', false)
+            ->assertSee('Enero Inicial');
+
+        // Editar metadatos sin subir nuevo PDF y quitando la imagen.
+        $this->post("/admin/informes/{$creado->id}", [
+            'section' => 'activa',
+            'period' => 'semestral',
+            'year' => 2025,
+            'label' => 'I Semestre Editado',
+            'quitar_imagen' => 1,
+        ])->assertSessionHas('ok');
+
+        $actualizado = DB::table('web_report')->find($creado->id);
+        $this->assertSame('activa', $actualizado->section);
+        $this->assertSame('semestral', $actualizado->period);
+        $this->assertSame(2025, (int) $actualizado->year);
+        $this->assertSame('I Semestre Editado', $actualizado->label);
+        $this->assertSame($pdfOriginal, $actualizado->pdf_path);
+        $this->assertNull($actualizado->image_path);
+
+        $this->get('/administracion-activa')->assertOk()->assertSee('I Semestre Editado');
+        $this->get('/sistema-educativo')->assertOk()->assertDontSee('I Semestre Editado');
+
+        // Editar reemplazando el PDF.
+        $this->post("/admin/informes/{$creado->id}", [
+            'section' => 'gestion',
+            'period' => 'trimestral',
+            'year' => 2026,
+            'label' => 'II Trimestre Nuevo PDF',
+            'pdf' => $pdf('v2.pdf'),
+        ])->assertSessionHas('ok');
+
+        $conNuevoPdf = DB::table('web_report')->find($creado->id);
+        $this->assertNotSame($pdfOriginal, $conNuevoPdf->pdf_path);
+        \Illuminate\Support\Facades\Storage::assertMissing("informes/$pdfOriginal");
+        \Illuminate\Support\Facades\Storage::assertExists("informes/{$conNuevoPdf->pdf_path}");
+
+        // Solo lectura no puede eliminar.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'read']));
+        $this->post("/admin/informes/{$creado->id}/eliminar")->assertForbidden();
+
+        // Con permiso de escritura en CMS sí se elimina el registro y su PDF.
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($this->usuario([], ['CMS' => 'write']));
+        $this->post("/admin/informes/{$creado->id}/eliminar")->assertSessionHas('ok');
+
+        $this->assertNull(DB::table('web_report')->find($creado->id));
+        \Illuminate\Support\Facades\Storage::assertMissing("informes/{$conNuevoPdf->pdf_path}");
     }
 }
