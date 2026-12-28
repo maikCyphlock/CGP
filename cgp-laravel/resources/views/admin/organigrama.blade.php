@@ -370,6 +370,31 @@
   const fileSlot = $('ed-file-slot');
   const mainInputs = {};
 
+  // Achica la foto en el navegador antes de subirla: una foto de cámara de varios MB tarda muchos segundos en cargar en el portal.
+  async function achicarFoto(input) {
+    const file = input.files[0];
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = 1000 / Math.max(bmp.width, bmp.height);
+      if (k >= 1) return file;
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.82));
+      const chica = new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+      const dt = new DataTransfer();
+      dt.items.add(chica);
+      input.files = dt.files;
+      return chica;
+    } catch (e) {
+      return file; // si el navegador no puede, se sube la original y el servidor valida
+    }
+  }
+
   // Crea un input[type=file] persistente por cargo para conservar fotos elegidas al cambiar entre cargos.
   nodeIds.forEach(id => {
     const input = document.createElement('input');
@@ -377,9 +402,9 @@
     input.name = `fotos[${id}]`;
     input.accept = 'image/jpeg,image/png,image/webp';
     input.hidden = true;
-    input.addEventListener('change', () => {
-      const file = input.files[0];
-      if (!file) return;
+    input.addEventListener('change', async () => {
+      if (!input.files[0]) return;
+      const file = await achicarFoto(input);
       const reader = new FileReader();
       reader.onload = ev => {
         state[id].foto_url = ev.target.result;
@@ -403,9 +428,9 @@
     input.type = 'file';
     input.accept = 'image/jpeg,image/png,image/webp';
     input.hidden = true;
-    input.addEventListener('change', () => {
-      const file = input.files[0];
-      if (!file) return;
+    input.addEventListener('change', async () => {
+      if (!input.files[0]) return;
+      const file = await achicarFoto(input);
       const reader = new FileReader();
       reader.onload = ev => {
         sub.foto_url = ev.target.result;
