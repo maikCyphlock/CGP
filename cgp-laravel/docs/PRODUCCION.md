@@ -57,3 +57,7 @@ Repetir el paso 2 (no toca `.env` ni los datos) y luego:
 docker compose -f compose.prod.yml up -d --build
 docker compose -f compose.prod.yml exec app php artisan migrate --force
 ```
+
+## Cambiar de dominio
+
+Apuntar el dominio nuevo al servidor, poner su nombre en `SERVER_NAME` y `APP_URL` dentro de `.env` y ejecutar `docker compose -f compose.prod.yml up -d`. El certificado se pide solo y los datos se conservan.
