@@ -1,0 +1,16 @@
+# Producción: servidor web real (FrankenPHP) con HTTPS automático. El Dockerfile de al lado es solo para desarrollo.
+FROM dunglas/frankenphp:1-php8.4
+
+RUN install-php-extensions pdo_pgsql pgsql gd opcache zip
+
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && printf 'upload_max_filesize=12M\npost_max_size=64M\nexpose_php=Off\n' > "$PHP_INI_DIR/conf.d/cgp.ini"
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY . .
+RUN mkdir -p storage/app/private storage/app/public storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views bootstrap/cache \
+    && composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# Cachea configuración, rutas y vistas con las variables reales del servidor y arranca.
+CMD ["sh", "-c", "php artisan optimize && exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]
