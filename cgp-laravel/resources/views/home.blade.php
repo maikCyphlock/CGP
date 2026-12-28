@@ -150,7 +150,7 @@
       <div class="hero-content">
         <h1>Contraloría del <span>Municipio Páez</span></h1>
         <h2>Órgano de Control Fiscal Municipal</h2>
-        <p>Vigilamos el patrimonio público de Acarigua y sus parroquias con transparencia y cercanía al ciudadano.</p>
+        <p>Vigilamos el patrimonio público del Municipio Páez y sus parroquias con transparencia y cercanía al ciudadano.</p>
         <div class="hero-actions">
           <a href="https://djp.cgr.gob.ve/authentication/sign-in" class="btn-declare" target="_blank" rel="noopener">Declaración jurada de patrimonio</a>
         </div>
@@ -162,7 +162,7 @@
           <div class="carousel-track">
             <div class="carousel-slide active">
               <img src="{{ asset('assets/img/portadasinrayas.jpg') }}" alt="Equipo de la Contraloría del Municipio Páez">
-              <div class="carousel-caption"><b>Nuestro equipo</b>Al servicio de Acarigua</div>
+              <div class="carousel-caption"><b>Nuestro equipo</b>Al servicio de Páez</div>
             </div>
             <div class="carousel-slide">
               <img src="{{ asset('assets/img/reunion.jpeg') }}" alt="Reunión institucional">
